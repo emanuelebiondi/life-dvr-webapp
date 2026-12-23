@@ -94,6 +94,7 @@ class LifeDvrClient:
         params: dict[str, str] | None = None,
         data: bytes | None = None,
         content_type: str | None = None,
+        extra_headers: dict[str, str] | None = None,
         timeout_sec: float = 20.0,
     ) -> tuple[int, str, bytes]:
         """Execute an authenticated buffered HTTP request with automatic 401 re-login."""
@@ -102,6 +103,8 @@ class LifeDvrClient:
             headers = {"Authorization": f"Bearer {token}"}
             if content_type:
                 headers["Content-Type"] = content_type
+            if extra_headers:
+                headers.update(extra_headers)
             async with self._session.request(
                 method,
                 f"{self.base_url}{path}",

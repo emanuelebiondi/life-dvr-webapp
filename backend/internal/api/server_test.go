@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"log"
 	"net/http"
@@ -128,20 +129,114 @@ func TestHandleUpdateSettingsAuthAndValidation(t *testing.T) {
 		t.Fatalf("expected 401, got %d", respUnauth.StatusCode)
 	}
 
+	reqUnlockUnauth, _ := http.NewRequest(http.MethodPost, appSrv.URL+"/api/settings/unlock", strings.NewReader(`{"password":"secret"}`))
+	respUnlockUnauth, err := http.DefaultClient.Do(reqUnlockUnauth)
+	if err != nil {
+		t.Fatalf("unauth unlock POST: %v", err)
+	}
+	_ = respUnlockUnauth.Body.Close()
+	if respUnlockUnauth.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for unauth unlock, got %d", respUnlockUnauth.StatusCode)
+	}
+
 	tok, _, err := authMgr.IssueToken("admin")
 	if err != nil {
 		t.Fatalf("IssueToken: %v", err)
 	}
 
-	reqBad, _ := http.NewRequest(http.MethodPut, appSrv.URL+"/api/settings", strings.NewReader(`{"ntp":{"server":"time.google.com;id"}}`))
-	reqBad.Header.Set("Authorization", "Bearer "+tok)
-	reqBad.Header.Set("Content-Type", "application/json")
-	respBad, err := http.DefaultClient.Do(reqBad)
-	if err != nil {
-		t.Fatalf("invalid PUT: %v", err)
+	// Without X-Settings-Token, both GET and PUT /api/settings must return 403.
+	for _, tc := range []struct {
+		method string
+		body   string
+		header string
+	}{
+		{http.MethodGet, "", ""},
+		{http.MethodPut, `{"ntp":{"enable":true}}`, ""},
+		{http.MethodGet, "", tok}, // session token cannot double as settings token
+		{http.MethodPut, `{"ntp":{"enable":true}}`, tok},
+	} {
+		var bodyReader io.Reader
+		if tc.body != "" {
+			bodyReader = strings.NewReader(tc.body)
+		}
+		reqLocked, _ := http.NewRequest(tc.method, appSrv.URL+"/api/settings", bodyReader)
+		reqLocked.Header.Set("Authorization", "Bearer "+tok)
+		if tc.header != "" {
+			reqLocked.Header.Set(auth.SettingsTokenHeader, tc.header)
+		}
+		respLocked, err := http.DefaultClient.Do(reqLocked)
+		if err != nil {
+			t.Fatalf("locked %s: %v", tc.method, err)
+		}
+		_ = respLocked.Body.Close()
+		if respLocked.StatusCode != http.StatusForbidden {
+			t.Fatalf("expected 403 for locked %s (header=%v), got %d", tc.method, tc.header != "", respLocked.StatusCode)
+		}
 	}
-	_ = respBad.Body.Close()
-	if respBad.StatusCode != http.StatusBadRequest {
-		t.Fatalf("expected 400 for invalid NTP server, got %d", respBad.StatusCode)
+
+	// Wrong password must fail with 403.
+	reqBadPass, _ := http.NewRequest(http.MethodPost, appSrv.URL+"/api/settings/unlock", strings.NewReader(`{"password":"wrong"}`))
+	reqBadPass.Header.Set("Authorization", "Bearer "+tok)
+	reqBadPass.Header.Set("Content-Type", "application/json")
+	respBadPass, err := http.DefaultClient.Do(reqBadPass)
+	if err != nil {
+		t.Fatalf("bad unlock POST: %v", err)
+	}
+	_ = respBadPass.Body.Close()
+	if respBadPass.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for invalid password, got %d", respBadPass.StatusCode)
+	}
+
+	// Valid password issues a scoped settings token.
+	reqUnlock, _ := http.NewRequest(http.MethodPost, appSrv.URL+"/api/settings/unlock", strings.NewReader(`{"password":"secret"}`))
+	reqUnlock.Header.Set("Authorization", "Bearer "+tok)
+	reqUnlock.Header.Set("Content-Type", "application/json")
+	respUnlock, err := http.DefaultClient.Do(reqUnlock)
+	if err != nil {
+		t.Fatalf("unlock POST: %v", err)
+	}
+	var unlockRes struct {
+		Token string `json:"token"`
+	}
+	if err := json.NewDecoder(respUnlock.Body).Decode(&unlockRes); err != nil {
+		_ = respUnlock.Body.Close()
+		t.Fatalf("decode unlock response: %v", err)
+	}
+	_ = respUnlock.Body.Close()
+	if respUnlock.StatusCode != http.StatusOK || unlockRes.Token == "" {
+		t.Fatalf("expected 200 and non-empty token, got %d / %q", respUnlock.StatusCode, unlockRes.Token)
+	}
+
+	// Settings token cannot be used as main session Bearer token.
+	reqScope, _ := http.NewRequest(http.MethodGet, appSrv.URL+"/api/auth/me", nil)
+	reqScope.Header.Set("Authorization", "Bearer "+unlockRes.Token)
+	respScope, err := http.DefaultClient.Do(reqScope)
+	if err != nil {
+		t.Fatalf("scope check GET: %v", err)
+	}
+	_ = respScope.Body.Close()
+	if respScope.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 when using settings token as Bearer, got %d", respScope.StatusCode)
+	}
+
+	for _, badBody := range []string{
+		`{"ntp":{"server":"time.google.com;id"}}`,
+		`{"device":{"diskOverwrite":false}}`,
+		`{"device":{"dvrName":"TEST"}}`,
+		`{"device":{"dvrId":"2"}}`,
+		`{"device":{"videoStandard":"1"}}`,
+	} {
+		reqBad, _ := http.NewRequest(http.MethodPut, appSrv.URL+"/api/settings", strings.NewReader(badBody))
+		reqBad.Header.Set("Authorization", "Bearer "+tok)
+		reqBad.Header.Set(auth.SettingsTokenHeader, unlockRes.Token)
+		reqBad.Header.Set("Content-Type", "application/json")
+		respBad, err := http.DefaultClient.Do(reqBad)
+		if err != nil {
+			t.Fatalf("invalid PUT (%s): %v", badBody, err)
+		}
+		_ = respBad.Body.Close()
+		if respBad.StatusCode != http.StatusBadRequest {
+			t.Fatalf("expected 400 for %s, got %d", badBody, respBad.StatusCode)
+		}
 	}
 }

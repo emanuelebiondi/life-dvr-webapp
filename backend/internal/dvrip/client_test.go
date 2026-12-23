@@ -412,6 +412,7 @@ func TestGetAndUpdateSettingsRoundTrip(t *testing.T) {
 	chBasicXML := WrapXML(`<ch_basic_cfg ch_cnt="1"><cfg1 name="SALA" channel="0"><color bright="127" contrast="127" saturation="127" hue="128" /><motion motion_en="0" record_mask="1" /></cfg1></ch_basic_cfg>`)
 	recQltyXML := WrapXML(`<rec_qlty_cfg ch_cnt="1"><cfg1 channel="0" framerate="25" resolution="16" bitrate="2560" /></rec_qlty_cfg>`)
 	var seenSessions []uint32
+	var sawDiskWrite atomic.Bool
 
 	go func() {
 		conn, err := cmdLn.Accept()
@@ -443,7 +444,7 @@ func TestGetAndUpdateSettingsRoundTrip(t *testing.T) {
 			case 1006:
 				payload = diskCfgXML
 			case 1007:
-				diskCfgXML = append([]byte(nil), f.Payload...)
+				sawDiskWrite.Store(true)
 			case 1020:
 				payload = netCfgXML
 			case 1010:
@@ -495,7 +496,6 @@ func TestGetAndUpdateSettingsRoundTrip(t *testing.T) {
 	}
 
 	newTime := "2026-12-23 18:17:40"
-	newOW := false
 	dstEnable := true
 	dstAdj := 60
 	dstBeginMonth := 3
@@ -511,8 +511,7 @@ func TestGetAndUpdateSettingsRoundTrip(t *testing.T) {
 
 	updated, err := c.UpdateSettings(ctx, SettingsUpdate{
 		Device: &DeviceSettingsUpdate{
-			DVRTime:       &newTime,
-			DiskOverwrite: &newOW,
+			DVRTime: &newTime,
 		},
 		DST: &DSTSettingsUpdate{
 			Enable:         &dstEnable,
@@ -534,8 +533,11 @@ func TestGetAndUpdateSettingsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateSettings failed: %v", err)
 	}
-	if updated.Device.DVRTime != "2026-12-23 18:17:40" || updated.Device.Overwrite {
+	if updated.Device.DVRTime != "2026-12-23 18:17:40" || !updated.Device.Overwrite || updated.Device.DVRName != "DVR" || updated.Device.DVRID != "1" {
 		t.Fatalf("unexpected updated device settings: %+v", updated.Device)
+	}
+	if sawDiskWrite.Load() {
+		t.Fatalf("disk_cfg seq=1007 write should not be triggered")
 	}
 	if !updated.DST.Enable || updated.DST.BeginMonth != 3 || updated.DST.EndMonth != 10 || updated.DST.AdjustMinutes != 60 {
 		t.Fatalf("unexpected updated DST settings: %+v", updated.DST)

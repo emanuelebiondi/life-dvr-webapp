@@ -36,6 +36,7 @@ async def _proxy_buffered(
     params: dict[str, str] | None = None,
     body: bytes | None = None,
     content_type: str | None = None,
+    extra_headers: dict[str, str] | None = None,
     timeout_sec: float = 20.0,
 ) -> web.Response:
     client = _get_client(request.app["hass"])
@@ -48,6 +49,7 @@ async def _proxy_buffered(
             params=params,
             data=body,
             content_type=content_type,
+            extra_headers=extra_headers,
             timeout_sec=timeout_sec,
         )
     except LifeDvrAuthError as err:
@@ -149,13 +151,40 @@ class LifeDvrChannelsView(HomeAssistantView):
         return await _proxy_buffered(request, "GET", "/api/channels")
 
 
+def _settings_headers(request: web.Request) -> dict[str, str] | None:
+    tok = (request.headers.get("X-Settings-Token") or "").strip()
+    return {"X-Settings-Token": tok} if tok else None
+
+
+class LifeDvrSettingsUnlockView(HomeAssistantView):
+    url = "/api/life_dvr/settings/unlock"
+    name = "api:life_dvr:settings_unlock"
+    requires_auth = True
+
+    async def post(self, request: web.Request) -> web.Response:
+        body = await request.read()
+        return await _proxy_buffered(
+            request,
+            "POST",
+            "/api/settings/unlock",
+            body=body,
+            content_type="application/json",
+            timeout_sec=10.0,
+        )
+
+
 class LifeDvrSettingsView(HomeAssistantView):
     url = "/api/life_dvr/settings"
     name = "api:life_dvr:settings"
     requires_auth = True
 
     async def get(self, request: web.Request) -> web.Response:
-        return await _proxy_buffered(request, "GET", "/api/settings")
+        return await _proxy_buffered(
+            request,
+            "GET",
+            "/api/settings",
+            extra_headers=_settings_headers(request),
+        )
 
     async def put(self, request: web.Request) -> web.Response:
         body = await request.read()
@@ -165,6 +194,7 @@ class LifeDvrSettingsView(HomeAssistantView):
             "/api/settings",
             body=body,
             content_type="application/json",
+            extra_headers=_settings_headers(request),
             timeout_sec=20.0,
         )
 
@@ -299,6 +329,7 @@ ALL_VIEWS = (
     LifeDvrSignView,
     LifeDvrSystemStatusView,
     LifeDvrChannelsView,
+    LifeDvrSettingsUnlockView,
     LifeDvrSettingsView,
     LifeDvrLiveWebRTCView,
     LifeDvrLiveSnapshotView,

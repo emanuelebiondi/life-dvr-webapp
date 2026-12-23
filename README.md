@@ -36,7 +36,7 @@ Legacy SmartMEye DVRs accept very few concurrent logins and can freeze or exhaus
      ┌───────────▼───────────┐                               ┌───────────▼───────────┐
      │ Standalone Browser    │                               │ Home Assistant Panel  │
      │ http://<host>:8080    │                               │ custom_components/    │
-     │ Cookie/Bearer + SPA   │                               │ life_dvr (v0.1.5)     │
+     │ Cookie/Bearer + SPA   │                               │ life_dvr (v0.1.6)     │
      └───────────────────────┘                               └───────────────────────┘
 ```
 
@@ -54,9 +54,10 @@ Legacy SmartMEye DVRs accept very few concurrent logins and can freeze or exhaus
 - **Recording playback & export**:
   - Available-date calendar discovery (`seq=700`) and segment listing.
   - Zoomable 24-hour timeline (`24h`, `6h`, `2h`, `30m`, `10m`), playback speed (`0.5×`–`4×`), step skips, `1×–4×` video zoom/pan (card & fullscreen), 2-minute quick clip download, and `IN`/`OUT` custom range `.mp4` export.
-- **Device configuration & diagnostics**:
-  - Edit DVR date/time manually or one-click sync (`seq=1001`), NTP server/timezone/interval (`seq=1005`), Daylight Saving Time rules (`seq=1003`), device name/ID/PAL-NTSC (`seq=1001`), and disk overwrite (`seq=1007`).
-  - Read-only hardware board/firmware info, disk health, network IP/ports, channel encoding parameters, and live channel thumbnails.
+- **Device configuration & diagnostics (password-gated)**:
+  - Opening the Settings tab always requires verifying `APP_PASSWORD` via `POST /api/settings/unlock`, which issues a short-lived `X-Settings-Token` (cleared automatically upon leaving Settings or locking).
+  - Edit DVR date/time manually or one-click sync (`seq=1001`), NTP server/timezone/interval (`seq=1005`), and Daylight Saving Time rules (`seq=1003`).
+  - Read-only device name/ID/PAL-NTSC, hardware board/firmware info, disk health & overwrite status (mutation intentionally disabled to prevent accidental changes), network IP/ports, channel encoding parameters, and live channel thumbnails.
 - **Home Assistant native panel** ([custom_components/life_dvr](custom_components/life_dvr)):
   - Config Flow & Options Flow (`Settings -> Devices & Services`).
   - Uses Home Assistant authentication (`hass.fetchWithAuth` + HA `async_sign_path`) — no separate login needed inside HA.

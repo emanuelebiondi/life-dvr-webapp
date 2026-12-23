@@ -134,13 +134,9 @@ type SettingsUpdate struct {
 	NTP    *NTPSettingsUpdate    `json:"ntp,omitempty"`
 }
 
-// DeviceSettingsUpdate carries editable fields for seq=1001 (dev_cfg) and seq=1007 (disk_cfg).
+// DeviceSettingsUpdate carries editable clock fields for seq=1001 (dev_cfg).
 type DeviceSettingsUpdate struct {
-	DVRName       *string `json:"dvrName,omitempty"`
-	DVRID         *string `json:"dvrId,omitempty"`
-	VideoStandard *string `json:"videoStandard,omitempty"`
-	DVRTime       *string `json:"dvrTime,omitempty"`
-	DiskOverwrite *bool   `json:"diskOverwrite,omitempty"`
+	DVRTime *string `json:"dvrTime,omitempty"`
 }
 
 // DSTSettingsUpdate carries editable fields for seq=1003 (dst_cfg).
@@ -1130,37 +1126,17 @@ func parseDVRTimeInput(raw string) (time.Time, error) {
 }
 
 func validateSettingsUpdate(upd SettingsUpdate) (*time.Time, error) {
-	if upd.Device == nil && upd.DST == nil && upd.NTP == nil {
+	hasDevice := upd.Device != nil && upd.Device.DVRTime != nil
+	if !hasDevice && upd.DST == nil && upd.NTP == nil {
 		return nil, fmt.Errorf("%w: no settings fields provided", ErrInvalidSettings)
 	}
 	var parsedTime *time.Time
-	if upd.Device != nil {
-		if upd.Device.DVRName != nil {
-			name := strings.TrimSpace(*upd.Device.DVRName)
-			if name == "" || len(name) > 32 || strings.ContainsAny(name, "<>&\"\r\n\x00") {
-				return nil, fmt.Errorf("%w: invalid dvrName", ErrInvalidSettings)
-			}
+	if upd.Device != nil && upd.Device.DVRTime != nil {
+		t, err := parseDVRTimeInput(*upd.Device.DVRTime)
+		if err != nil {
+			return nil, err
 		}
-		if upd.Device.DVRID != nil {
-			idStr := strings.TrimSpace(*upd.Device.DVRID)
-			idNum, err := strconv.Atoi(idStr)
-			if err != nil || idNum < 0 || idNum > 999999 {
-				return nil, fmt.Errorf("%w: invalid dvrId", ErrInvalidSettings)
-			}
-		}
-		if upd.Device.VideoStandard != nil {
-			std := strings.TrimSpace(*upd.Device.VideoStandard)
-			if std != "1" && std != "2" {
-				return nil, fmt.Errorf("%w: videoStandard must be 1 (NTSC) or 2 (PAL)", ErrInvalidSettings)
-			}
-		}
-		if upd.Device.DVRTime != nil {
-			t, err := parseDVRTimeInput(*upd.Device.DVRTime)
-			if err != nil {
-				return nil, err
-			}
-			parsedTime = &t
-		}
+		parsedTime = &t
 	}
 	if upd.NTP != nil {
 		if upd.NTP.Server != nil {
@@ -1217,7 +1193,7 @@ func validateSettingsUpdate(upd SettingsUpdate) (*time.Time, error) {
 	return parsedTime, nil
 }
 
-// UpdateSettings validates and applies device, clock, DST, NTP, and disk settings via DVRIP.
+// UpdateSettings validates and applies DVR clock, DST, and NTP settings via DVRIP.
 func (c *Client) UpdateSettings(ctx context.Context, upd SettingsUpdate) (*SettingsSnapshot, error) {
 	parsedTime, err := validateSettingsUpdate(upd)
 	if err != nil {
@@ -1230,58 +1206,28 @@ func (c *Client) UpdateSettings(ctx context.Context, upd SettingsUpdate) (*Setti
 	c.settingsMu.Lock()
 	defer c.settingsMu.Unlock()
 
-	if upd.Device != nil {
-		needDevCfg := upd.Device.DVRName != nil ||
-			upd.Device.DVRID != nil ||
-			upd.Device.VideoStandard != nil ||
-			parsedTime != nil
-		if needDevCfg {
-			f, err := c.sendCmdAndWait(ctx, 1000, 0, "", 0)
-			if err != nil {
-				return nil, fmt.Errorf("read current dev_cfg: %w", err)
-			}
-			cur, err := ParseDevCfg(f.Payload)
-			if err != nil {
-				return nil, fmt.Errorf("parse current dev_cfg: %w", err)
-			}
-			if upd.Device.DVRName != nil {
-				cur.DVRName = strings.TrimSpace(*upd.Device.DVRName)
-			}
-			if upd.Device.DVRID != nil {
-				cur.DVRID = strings.TrimSpace(*upd.Device.DVRID)
-			}
-			if upd.Device.VideoStandard != nil {
-				cur.VideoStandard = strings.TrimSpace(*upd.Device.VideoStandard)
-			}
-			if parsedTime != nil {
-				cur.Year = parsedTime.Year()
-				cur.Month = int(parsedTime.Month()) - 1
-				cur.Day = parsedTime.Day()
-				cur.Hour = parsedTime.Hour()
-				cur.Minute = parsedTime.Minute()
-				cur.Second = parsedTime.Second()
-			}
-			rep, err := c.sendCmdAndWait(ctx, 1001, 0, FormatDevCfgXML(*cur), 0)
-			if err != nil {
-				return nil, fmt.Errorf("write dev_cfg: %w", err)
-			}
-			if serr := checkCmdStatus(rep, "set_dev_cfg"); serr != nil {
-				return nil, serr
-			}
+	if parsedTime != nil {
+		f, err := c.sendCmdAndWait(ctx, 1000, 0, "", 0)
+		if err != nil {
+			return nil, fmt.Errorf("read current dev_cfg: %w", err)
 		}
+		cur, err := ParseDevCfg(f.Payload)
+		if err != nil {
+			return nil, fmt.Errorf("parse current dev_cfg: %w", err)
+		}
+		cur.Year = parsedTime.Year()
+		cur.Month = int(parsedTime.Month()) - 1
+		cur.Day = parsedTime.Day()
+		cur.Hour = parsedTime.Hour()
+		cur.Minute = parsedTime.Minute()
+		cur.Second = parsedTime.Second()
 
-		if upd.Device.DiskOverwrite != nil {
-			ow := 0
-			if *upd.Device.DiskOverwrite {
-				ow = 1
-			}
-			rep, err := c.sendCmdAndWait(ctx, 1007, 0, FormatDiskCfgXML(ow), 0)
-			if err != nil {
-				return nil, fmt.Errorf("write disk_cfg: %w", err)
-			}
-			if serr := checkCmdStatus(rep, "set_disk_cfg"); serr != nil {
-				return nil, serr
-			}
+		rep, err := c.sendCmdAndWait(ctx, 1001, 0, FormatDevCfgXML(*cur), 0)
+		if err != nil {
+			return nil, fmt.Errorf("write dev_cfg: %w", err)
+		}
+		if serr := checkCmdStatus(rep, "set_dev_cfg"); serr != nil {
+			return nil, serr
 		}
 	}
 
@@ -2163,11 +2109,6 @@ func FormatDevCfgXML(d xmlDevCfg) string {
 		d.Minute,
 		d.Second,
 	)
-}
-
-// FormatDiskCfgXML builds the <disk_cfg ... /> inner XML payload for seq=1007.
-func FormatDiskCfgXML(overwrite int) string {
-	return fmt.Sprintf(`<disk_cfg overwrite="%d" />`, overwrite)
 }
 
 // FormatDSTCfgXML builds the <dst_cfg ... /> inner XML payload for seq=1003.

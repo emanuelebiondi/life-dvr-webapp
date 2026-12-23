@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Clock, History, LogOut, Menu, Settings, Shield, Video } from "lucide-react";
-import { api, ChannelInfo, SettingsSnapshot, SystemStatus } from "./api/client";
+import { api, ChannelInfo, SystemStatus } from "./api/client";
 import { LoginPage } from "./components/LoginPage";
 import { LiveGrid } from "./components/LiveGrid";
 import { PlaybackView } from "./components/PlaybackView";
@@ -34,14 +34,12 @@ export function App({ haMode = false, haUser, haNarrow = false, onToggleMenu }: 
   const [liveFocusCh, setLiveFocusCh] = useState<number | undefined>(undefined);
   const [channels, setChannels] = useState<ChannelInfo[]>([]);
   const [status, setStatus] = useState<SystemStatus | null>(null);
-  const [settingsSnap, setSettingsSnap] = useState<SettingsSnapshot | null>(null);
 
   const loadData = useCallback(async () => {
     try {
       const [chRes, stRes] = await Promise.all([api.channels(), api.systemStatus()]);
       setChannels(chRes.channels);
       setStatus(stRes);
-      void api.settings().then(setSettingsSnap).catch(() => {});
     } catch (err) {
       if (!haMode && err instanceof Error && err.message === "UNAUTHORIZED") {
         setUser(null);
@@ -179,9 +177,7 @@ export function App({ haMode = false, haUser, haNarrow = false, onToggleMenu }: 
         {tab === "live" && (
           <LiveGrid
             channels={channels}
-            channelSettings={settingsSnap?.channels}
             status={status}
-            diskOverwrite={settingsSnap?.device.diskOverwrite}
             initialFocusChannel={liveFocusCh}
             onClearInitialFocus={() => setLiveFocusCh(undefined)}
             onOpenPlayback={(ch) => {
@@ -196,9 +192,7 @@ export function App({ haMode = false, haUser, haNarrow = false, onToggleMenu }: 
         {tab === "settings" && (
           <SettingsView
             status={status}
-            initialSettings={settingsSnap}
             onSettingsLoaded={(snap) => {
-              setSettingsSnap(snap);
               setStatus((prev) =>
                 prev
                   ? {

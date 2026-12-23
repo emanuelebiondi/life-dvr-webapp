@@ -14,12 +14,18 @@ import (
 	"time"
 )
 
-const SessionCookieName = "life_dvr_session"
+const (
+	SessionCookieName   = "life_dvr_session"
+	SettingsTokenHeader = "X-Settings-Token"
+	ScopeSession        = "session"
+	ScopeSettings       = "settings"
+)
 
 // Claims represents the signed session payload.
 type Claims struct {
-	User string `json:"usr"`
-	Exp  int64  `json:"exp"`
+	User  string `json:"usr"`
+	Scope string `json:"scp,omitempty"`
+	Exp   int64  `json:"exp"`
 }
 
 // Manager provides stateless HMAC-SHA256 token auth and login rate limiting.
@@ -90,10 +96,14 @@ func (m *Manager) VerifyCredentials(user, pass string) bool {
 	return uOk && pOk
 }
 
-// IssueToken creates a signed compact token and expiration timestamp.
-func (m *Manager) IssueToken(user string) (string, time.Time, error) {
-	exp := time.Now().Add(m.ttl)
-	claims := Claims{User: user, Exp: exp.Unix()}
+// VerifyPassword checks the application password in constant time.
+func (m *Manager) VerifyPassword(pass string) bool {
+	return subtle.ConstantTimeCompare([]byte(pass), []byte(m.password)) == 1
+}
+
+func (m *Manager) issueScopedToken(user, scope string, ttl time.Duration) (string, time.Time, error) {
+	exp := time.Now().Add(ttl)
+	claims := Claims{User: user, Scope: scope, Exp: exp.Unix()}
 	raw, err := json.Marshal(claims)
 	if err != nil {
 		return "", time.Time{}, err
@@ -101,6 +111,31 @@ func (m *Manager) IssueToken(user string) (string, time.Time, error) {
 	payload := base64.RawURLEncoding.EncodeToString(raw)
 	sig := m.sign(payload)
 	return payload + "." + sig, exp, nil
+}
+
+// IssueToken creates a signed compact session token and expiration timestamp.
+func (m *Manager) IssueToken(user string) (string, time.Time, error) {
+	return m.issueScopedToken(user, ScopeSession, m.ttl)
+}
+
+// IssueSettingsToken creates a short-lived signed token scoped exclusively to DVR settings access.
+func (m *Manager) IssueSettingsToken(user string, ttl time.Duration) (string, time.Time, error) {
+	if ttl <= 0 {
+		ttl = 15 * time.Minute
+	}
+	return m.issueScopedToken(user, ScopeSettings, ttl)
+}
+
+// VerifySettingsToken validates signature, expiration, and settings scope.
+func (m *Manager) VerifySettingsToken(token string) (*Claims, error) {
+	c, err := m.VerifyToken(token)
+	if err != nil {
+		return nil, err
+	}
+	if c.Scope != ScopeSettings {
+		return nil, errors.New("invalid token scope")
+	}
+	return c, nil
 }
 
 // VerifyToken validates signature and expiration.
@@ -170,7 +205,7 @@ func ExtractToken(r *http.Request) string {
 	return ""
 }
 
-// RequireAuth wraps an HTTP handler with token verification.
+// RequireAuth wraps an HTTP handler with session token verification.
 func (m *Manager) RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tok := ExtractToken(r)
@@ -178,7 +213,8 @@ func (m *Manager) RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 			http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
 			return
 		}
-		if _, err := m.VerifyToken(tok); err != nil {
+		c, err := m.VerifyToken(tok)
+		if err != nil || (c.Scope != "" && c.Scope != ScopeSession) {
 			http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
 			return
 		}

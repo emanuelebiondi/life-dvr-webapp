@@ -1580,6 +1580,16 @@ button {
 }
 
 /* ================== SETTINGS ================== */
+.settings-lock-wrap {
+  min-height: min(62dvh, 460px);
+  display: grid;
+  place-items: center;
+  padding: 24px 12px;
+}
+.settings-lock-card {
+  max-width: 420px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+}
 .settings-view {
   display: flex;
   flex-direction: column;

@@ -70,8 +70,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/playback/stream", s.auth.RequireAuth(s.handlePlaybackStream))
 	mux.HandleFunc("GET /api/playback/download", s.auth.RequireAuth(s.handlePlaybackDownload))
 
-	mux.HandleFunc("GET /api/settings", s.auth.RequireAuth(s.handleSettings))
-	mux.HandleFunc("PUT /api/settings", s.auth.RequireAuth(s.handleUpdateSettings))
+	mux.HandleFunc("POST /api/settings/unlock", s.auth.RequireAuth(s.handleUnlockSettings))
+	mux.HandleFunc("GET /api/settings", s.auth.RequireAuth(s.requireSettingsUnlock(s.handleSettings)))
+	mux.HandleFunc("PUT /api/settings", s.auth.RequireAuth(s.requireSettingsUnlock(s.handleUpdateSettings)))
 
 	mux.HandleFunc("/", s.handleSPA)
 	return mux
@@ -541,6 +542,58 @@ func (s *Server) handlePlaybackDownload(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("Content-Type", "video/mp4")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	http.ServeFile(w, r, outPath)
+}
+
+func (s *Server) requireSettingsUnlock(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		tok := strings.TrimSpace(r.Header.Get(auth.SettingsTokenHeader))
+		if tok == "" {
+			writeErr(w, http.StatusForbidden, "settings_locked")
+			return
+		}
+		if _, err := s.auth.VerifySettingsToken(tok); err != nil {
+			writeErr(w, http.StatusForbidden, "settings_locked")
+			return
+		}
+		next(w, r)
+	}
+}
+
+func (s *Server) handleUnlockSettings(w http.ResponseWriter, r *http.Request) {
+	key := "settings:" + auth.ClientIP(r)
+	if !s.auth.AllowAttempt(key) {
+		writeErr(w, http.StatusTooManyRequests, "too many attempts; try again in a minute")
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+	}
+	dec := json.NewDecoder(io.LimitReader(r.Body, 4096))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if req.Password == "" || !s.auth.VerifyPassword(req.Password) {
+		s.auth.RecordResult(key, false)
+		writeErr(w, http.StatusForbidden, "invalid_password")
+		return
+	}
+	s.auth.RecordResult(key, true)
+
+	user := ""
+	if claims, err := s.auth.VerifyToken(auth.ExtractToken(r)); err == nil && claims != nil {
+		user = claims.User
+	}
+	tok, exp, err := s.auth.IssueSettingsToken(user, 15*time.Minute)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "failed to issue settings token")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"token":     tok,
+		"expiresAt": exp.UTC().Format(time.RFC3339),
+	})
 }
 
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {

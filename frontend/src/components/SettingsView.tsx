@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   CalendarClock,
   Camera,
@@ -8,6 +8,7 @@ import {
   Globe,
   HardDrive,
   History,
+  Lock,
   Network,
   RefreshCw,
   RotateCcw,
@@ -19,7 +20,6 @@ import { api, DSTSettings, SettingsSnapshot, SettingsUpdatePayload, SystemStatus
 
 interface Props {
   status: SystemStatus | null;
-  initialSettings?: SettingsSnapshot | null;
   onSettingsLoaded?: (snap: SettingsSnapshot) => void;
   onOpenLive?: (channel: number) => void;
   onOpenPlayback?: (channel: number) => void;
@@ -178,14 +178,18 @@ function dstEqual(a: DSTSettings, b: DSTSettings): boolean {
 
 export function SettingsView({
   status,
-  initialSettings = null,
   onSettingsLoaded,
   onOpenLive,
   onOpenPlayback,
 }: Props) {
-  const [settings, setSettings] = useState<SettingsSnapshot | null>(initialSettings);
-  const [loading, setLoading] = useState(!initialSettings);
-  const [savingSection, setSavingSection] = useState<"" | "sync" | "timeNtpDst" | "device" | "disk">("");
+  const [settingsToken, setSettingsToken] = useState("");
+  const [unlockPassword, setUnlockPassword] = useState("");
+  const [unlockLoading, setUnlockLoading] = useState(false);
+  const [unlockErr, setUnlockErr] = useState("");
+
+  const [settings, setSettings] = useState<SettingsSnapshot | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [savingSection, setSavingSection] = useState<"" | "sync" | "timeNtpDst">("");
   const [err, setErr] = useState("");
   const [okMsg, setOkMsg] = useState("");
   const [thumbs, setThumbs] = useState<Record<number, string>>({});
@@ -207,12 +211,6 @@ export function SettingsView({
 
   const [dstForm, setDstForm] = useState<DSTSettings>(EU_DST_PRESET);
 
-  // Device & Disk editable form state
-  const [dvrName, setDvrName] = useState("");
-  const [dvrId, setDvrId] = useState("");
-  const [videoStandard, setVideoStandard] = useState("2");
-  const [diskOverwrite, setDiskOverwrite] = useState(true);
-
   const syncFormsFromSnapshot = (snap: SettingsSnapshot) => {
     const dt = splitDvrDateTime(snap.device.dvrTime);
     setDateInput(dt.date);
@@ -226,11 +224,6 @@ export function SettingsView({
     setTzMinute(snap.ntp.tzMinute);
 
     setDstForm(normalizeDst(snap.dst));
-
-    setDvrName(snap.device.dvrName || "");
-    setDvrId(snap.device.dvrId || "");
-    setVideoStandard(snap.device.videoStandard || "2");
-    setDiskOverwrite(snap.device.diskOverwrite);
   };
 
   const applySnapshot = (snap: SettingsSnapshot) => {
@@ -240,26 +233,59 @@ export function SettingsView({
     onSettingsLoaded?.(snap);
   };
 
-  const load = async () => {
+  const lockSettings = (message = "") => {
+    setSettingsToken("");
+    setUnlockPassword("");
+    setSettings(null);
+    setThumbs({});
+    setErr("");
+    setOkMsg("");
+    setUnlockErr(message);
+  };
+
+  const load = async (token = settingsToken) => {
+    if (!token) return;
     setLoading(true);
     setErr("");
     try {
-      const snap = await api.settings();
+      const snap = await api.settings(token);
       applySnapshot(snap);
     } catch (e) {
+      if (e instanceof Error && e.message === "settings_locked") {
+        lockSettings("Sessione impostazioni scaduta, inserisci nuovamente la password");
+        return;
+      }
       setErr(e instanceof Error ? e.message : "Errore lettura impostazioni");
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    if (initialSettings) {
-      syncFormsFromSnapshot(initialSettings);
+  const handleUnlock = async (e: FormEvent) => {
+    e.preventDefault();
+    setUnlockErr("");
+    setUnlockLoading(true);
+    try {
+      const res = await api.unlockSettings(unlockPassword);
+      setUnlockPassword("");
+      setSettingsToken(res.token);
+      void load(res.token);
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === "invalid_password") {
+          setUnlockErr("Password non valida");
+        } else if (error.message === "UNAUTHORIZED") {
+          setUnlockErr("Sessione principale scaduta, effettua nuovamente il login");
+        } else {
+          setUnlockErr(error.message);
+        }
+      } else {
+        setUnlockErr("Errore durante la verifica della password");
+      }
+    } finally {
+      setUnlockLoading(false);
     }
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  };
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -318,35 +344,24 @@ export function SettingsView({
 
   const timeSectionDirty = timeEdited || ntpDirty || dstDirty;
 
-  const deviceDirty = useMemo(() => {
-    if (!settings) return false;
-    return (
-      dvrName.trim() !== (settings.device.dvrName || "") ||
-      dvrId.trim() !== (settings.device.dvrId || "") ||
-      videoStandard !== (settings.device.videoStandard || "2")
-    );
-  }, [settings, dvrName, dvrId, videoStandard]);
-
-  const diskDirty = useMemo(() => {
-    if (!settings) return false;
-    return diskOverwrite !== settings.device.diskOverwrite;
-  }, [settings, diskOverwrite]);
-
-  const anyDirty = timeSectionDirty || deviceDirty || diskDirty;
-
   const savePayload = async (
-    section: "sync" | "timeNtpDst" | "device" | "disk",
+    section: "sync" | "timeNtpDst",
     payload: SettingsUpdatePayload,
     successText: string
   ) => {
+    if (!settingsToken) return;
     setSavingSection(section);
     setErr("");
     setOkMsg("");
     try {
-      const updated = await api.updateSettings(payload);
+      const updated = await api.updateSettings(payload, settingsToken);
       applySnapshot(updated);
       setOkMsg(successText);
     } catch (e) {
+      if (e instanceof Error && e.message === "settings_locked") {
+        lockSettings("Sessione impostazioni scaduta, inserisci nuovamente la password");
+        return;
+      }
       setErr(e instanceof Error ? e.message : "Errore salvataggio impostazioni");
     } finally {
       setSavingSection("");
@@ -404,34 +419,6 @@ export function SettingsView({
     void savePayload("timeNtpDst", { device: { dvrTime: target } }, `Ora DVR impostata a ${target}`);
   };
 
-  const handleSaveDevice = () => {
-    if (!settings) return;
-    void savePayload(
-      "device",
-      {
-        device: {
-          dvrName: dvrName.trim(),
-          dvrId: dvrId.trim(),
-          videoStandard,
-        },
-      },
-      "Parametri dispositivo salvati sul DVR"
-    );
-  };
-
-  const handleSaveDisk = () => {
-    if (!settings) return;
-    void savePayload(
-      "disk",
-      {
-        device: {
-          diskOverwrite,
-        },
-      },
-      `Sovrascrittura disco ${diskOverwrite ? "attivata" : "disattivata"}`
-    );
-  };
-
   const totalGb = status?.diskTotalMb ? status.diskTotalMb / 1024 : 0;
   const freeGb = status?.diskFreeMb ? status.diskFreeMb / 1024 : 0;
   const usedGb = Math.max(0, totalGb - freeGb);
@@ -445,28 +432,89 @@ export function SettingsView({
 
   const busy = loading || savingSection !== "";
 
+  if (!settingsToken) {
+    return (
+      <div className="settings-lock-wrap">
+        <form className="card login-card settings-lock-card" onSubmit={handleUnlock}>
+          <div className="brand-area" style={{ marginBottom: 4 }}>
+            <div className="logo-mark">
+              <Lock size={17} />
+            </div>
+            <div>
+              <div className="brand-title">Accesso Impostazioni DVR</div>
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                Inserisci la password dell&apos;applicativo per aprire configurazione e diagnostica
+              </div>
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="settings-unlock-password">Password applicativa</label>
+            <input
+              id="settings-unlock-password"
+              type="password"
+              className="input"
+              value={unlockPassword}
+              onChange={(e) => setUnlockPassword(e.target.value)}
+              autoComplete="current-password"
+              placeholder="Inserisci la password..."
+              autoFocus
+              required
+            />
+          </div>
+
+          {unlockErr && (
+            <div className="alert-err" style={{ padding: "8px 10px", fontSize: 12.5 }}>
+              {unlockErr}
+            </div>
+          )}
+
+          <button
+            className="btn solid"
+            type="submit"
+            disabled={unlockLoading || !unlockPassword}
+            style={{ padding: "10px 14px", fontWeight: 600, justifyContent: "center" }}
+          >
+            <Lock size={14} />
+            {unlockLoading ? "Verifica in corso..." : "Sblocca Impostazioni"}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="settings-view">
       <div className="set-head">
         <div className="set-title-wrap">
           <div className="set-title-row">
             <h1 className="set-title">Configurazione &amp; Diagnostica DVR</h1>
-            <span className={anyDirty ? "pill-warn" : "pill-ok"}>
-              <span className={`dot ${anyDirty ? "warn" : "ok"}`} />
-              {anyDirty ? "Modifiche non salvate" : "Modifica Ora, NTP, DST & Dispositivo"}
+            <span className={timeSectionDirty ? "pill-warn" : "pill-ok"}>
+              <span className={`dot ${timeSectionDirty ? "warn" : "ok"}`} />
+              {timeSectionDirty ? "Modifiche non salvate" : "Modifica Ora, NTP & Ora Legale"}
             </span>
           </div>
           <p className="set-sub">
-            Gestione orologio DVR, sincronizzazione NTP, ora legale (DST), archiviazione disco e diagnostica canali
+            Gestione orologio DVR, sincronizzazione NTP, ora legale (DST) e diagnostica hardware/canali in sola lettura
           </p>
         </div>
 
-        <button type="button" className="btn" onClick={() => void load()} disabled={busy}>
-          <RefreshCw size={13} /> Aggiorna stato
-        </button>
+        <div className="inline-actions">
+          <button type="button" className="btn" onClick={() => void load()} disabled={busy}>
+            <RefreshCw size={13} /> Aggiorna stato
+          </button>
+          <button type="button" className="btn" onClick={() => lockSettings("")} disabled={busy}>
+            <Lock size={13} /> Blocca
+          </button>
+        </div>
       </div>
 
       {err && <div className="card alert-err">{err}</div>}
+      {loading && !settings && (
+        <div className="card" style={{ padding: "12px 14px", fontSize: 12.5, color: "var(--muted)" }}>
+          Caricamento impostazioni DVR in corso...
+        </div>
+      )}
       {okMsg && (
         <div className="card alert-ok">
           <Check size={14} />
@@ -929,7 +977,7 @@ export function SettingsView({
         </div>
       </section>
 
-      {/* Secondary Bento Row: Device, Disk, Network */}
+      {/* Secondary Bento Row: Device, Disk, Network (Read-only) */}
       <div className="bento-3">
         <section className="card info-card">
           <div className="info-hdr">
@@ -945,70 +993,17 @@ export function SettingsView({
             </span>
           </div>
 
-          <div className="form-row-2">
-            <label className="field">
-              <span>Nome DVR</span>
-              <input
-                type="text"
-                className="input mono"
-                value={dvrName}
-                maxLength={32}
-                onChange={(e) => setDvrName(e.target.value)}
-                disabled={busy || !settings}
-              />
-            </label>
-            <div className="form-row-2">
-              <label className="field">
-                <span>ID DVR</span>
-                <input
-                  type="text"
-                  className="input mono"
-                  value={dvrId}
-                  maxLength={6}
-                  onChange={(e) => setDvrId(e.target.value)}
-                  disabled={busy || !settings}
-                />
-              </label>
-              <label className="field">
-                <span>Standard</span>
-                <select
-                  className="input mono"
-                  value={videoStandard}
-                  onChange={(e) => setVideoStandard(e.target.value)}
-                  disabled={busy || !settings}
-                >
-                  <option value="2">PAL</option>
-                  <option value="1">NTSC</option>
-                </select>
-              </label>
-            </div>
-          </div>
-
           <div className="kv-list">
+            <KV k="Nome / ID DVR" v={settings ? `${settings.device.dvrName || "-"} (#${settings.device.dvrId || "-"})` : status?.dvrName || "-"} mono />
             <KV k="Board" v={status?.boardName || "-"} mono />
             <KV k="Firmware" v={status?.firmware || "-"} mono />
+            <KV k="Standard Video" v={formatStandard(settings?.device.videoStandard)} mono />
             <KV
               k="Canali Analogici"
               v={status?.analogChannels ? `${chCount} / ${status.analogChannels} attivi` : String(chCount || "-")}
               mono
             />
           </div>
-
-          {deviceDirty && (
-            <div className="card-footer compact">
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={() => settings && syncFormsFromSnapshot(settings)}
-                disabled={busy}
-              >
-                Annulla
-              </button>
-              <button type="button" className="btn solid" onClick={handleSaveDevice} disabled={busy}>
-                <Save size={13} /> {savingSection === "device" ? "Salvataggio..." : "Salva dispositivo"}
-              </button>
-            </div>
-          )}
         </section>
 
         <section className="card info-card">
@@ -1019,9 +1014,9 @@ export function SettingsView({
               </span>
               Archiviazione Disco
             </span>
-            <span className={diskOverwrite ? "pill-ok" : "pill-muted"}>
-              <span className={`dot ${diskOverwrite ? "ok" : ""}`} />
-              {diskOverwrite ? "Sovrascrittura Attiva" : "Sovrascrittura Off"}
+            <span className={settings?.device.diskOverwrite ? "pill-ok" : "pill-muted"}>
+              <span className={`dot ${settings?.device.diskOverwrite ? "ok" : ""}`} />
+              {settings?.device.diskOverwrite ? "Sovrascrittura Attiva" : "Sovrascrittura Off"}
             </span>
           </div>
           <div>
@@ -1040,37 +1035,11 @@ export function SettingsView({
           </div>
           <div className="kv-list">
             <KV k="Modello Disco" v={status?.diskModel || "-"} mono />
-            <KV k="Standard Video" v={formatStandard(settings?.device.videoStandard)} mono />
-            <div className="kv">
-              <span className="kv-k">Sovrascrittura a disco pieno</span>
-              <label className="switch-wrap">
-                <input
-                  type="checkbox"
-                  checked={diskOverwrite}
-                  onChange={(e) => setDiskOverwrite(e.target.checked)}
-                  disabled={busy || !settings}
-                />
-                <span className="switch-track" />
-                <span>{diskOverwrite ? "Attiva" : "Spenta"}</span>
-              </label>
-            </div>
+            <KV
+              k="Gestione ciclo"
+              v={settings?.device.diskOverwrite ? "Sovrascrittura automatica (bloccata)" : "Arresto a disco pieno"}
+            />
           </div>
-
-          {diskDirty && (
-            <div className="card-footer compact">
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={() => settings && setDiskOverwrite(settings.device.diskOverwrite)}
-                disabled={busy}
-              >
-                Annulla
-              </button>
-              <button type="button" className="btn solid" onClick={handleSaveDisk} disabled={busy}>
-                <Save size={13} /> {savingSection === "disk" ? "Salvataggio..." : "Salva disco"}
-              </button>
-            </div>
-          )}
         </section>
 
         <section className="card info-card">

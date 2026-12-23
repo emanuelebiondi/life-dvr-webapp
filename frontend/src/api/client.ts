@@ -99,11 +99,7 @@ export interface SettingsSnapshot {
 
 export interface SettingsUpdatePayload {
   device?: {
-    dvrName?: string;
-    dvrId?: string;
-    videoStandard?: string;
     dvrTime?: string;
-    diskOverwrite?: boolean;
   };
   dst?: Partial<DSTSettings>;
   ntp?: {
@@ -206,10 +202,19 @@ export const api = {
     reqJSON<{ channel: number; date: string; files: RecordingFile[] }>(
       `/playback/files?channel=${channel}&date=${encodeURIComponent(date)}`
     ),
-  settings: () => reqJSON<SettingsSnapshot>("/settings"),
-  updateSettings: (payload: SettingsUpdatePayload) =>
+  settings: (settingsToken: string) =>
+    reqJSON<SettingsSnapshot>("/settings", {
+      headers: { "X-Settings-Token": settingsToken },
+    }),
+  unlockSettings: (password: string) =>
+    reqJSON<{ token: string; expiresAt: string }>("/settings/unlock", {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    }),
+  updateSettings: (payload: SettingsUpdatePayload, settingsToken: string) =>
     reqJSON<SettingsSnapshot>("/settings", {
       method: "PUT",
+      headers: { "X-Settings-Token": settingsToken },
       body: JSON.stringify(payload),
     }),
   async negotiateWebRTC(channel: number, sdpOffer: string, signal?: AbortSignal): Promise<string> {
