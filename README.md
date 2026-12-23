@@ -136,7 +136,7 @@ This rebuilds [life-dvr-panel.js](custom_components/life_dvr/frontend/life-dvr-p
 | `APP_USER` | `admin` | Web app / API login username |
 | `APP_PASSWORD` | *(required)* | Web app / API login password |
 | `APP_AUTH_SECRET` | *(random on boot)* | 32+ char HMAC secret (set a fixed value for persistent sessions across restarts) |
-| `APP_LISTEN` | `:8080` | HTTP listen address for Go backend & SPA |
+| `APP_LISTEN` | `:8080` | HTTP listen address or port (`:8080` or `8080`) for Go backend & SPA |
 | `APP_PORT` | `8080` | Host port mapping in [docker-compose.yaml](docker-compose.yaml) |
 | `APP_COOKIE_SECURE` | `false` | Set `true` if exposing standalone app directly behind HTTPS |
 | `DVR_IP` | `192.168.1.10` | DVR LAN IP address |

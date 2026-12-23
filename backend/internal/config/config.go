@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -63,6 +64,12 @@ func LoadFromEnv() (Config, error) {
 		ChannelMapSpec: os.Getenv("DVR_CHANNEL_MAP"),
 		Verbose:        envBool("DVR_VERBOSE", false),
 	}
+
+	listenAddr, err := NormalizeListenAddr(cfg.AppListen)
+	if err != nil {
+		return cfg, fmt.Errorf("invalid APP_LISTEN %q: %w", cfg.AppListen, err)
+	}
+	cfg.AppListen = listenAddr
 
 	if cfg.AppPassword == "" {
 		return cfg, fmt.Errorf("APP_PASSWORD must be set")
@@ -131,6 +138,29 @@ func ParseChannelMap(spec string) (map[int]int, error) {
 		return nil, nil
 	}
 	return out, nil
+}
+
+// NormalizeListenAddr accepts either host:port, :port, or a bare TCP port number.
+func NormalizeListenAddr(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ":8080", nil
+	}
+	if port, err := strconv.Atoi(s); err == nil {
+		if port < 1 || port > 65535 {
+			return "", fmt.Errorf("port out of range: %d", port)
+		}
+		return ":" + strconv.Itoa(port), nil
+	}
+	_, portStr, err := net.SplitHostPort(s)
+	if err != nil {
+		return "", err
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil || port < 1 || port > 65535 {
+		return "", fmt.Errorf("invalid port %q", portStr)
+	}
+	return s, nil
 }
 
 func envOr(key, fallback string) string {
