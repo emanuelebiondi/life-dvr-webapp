@@ -1,6 +1,6 @@
 var Af = Object.defineProperty;
-var Ff = (s, f, c) => f in s ? Af(s, f, { enumerable: !0, configurable: !0, writable: !0, value: c }) : s[f] = c;
-var In = (s, f, c) => Ff(s, typeof f != "symbol" ? f + "" : f, c);
+var Ff = (s, f, u) => f in s ? Af(s, f, { enumerable: !0, configurable: !0, writable: !0, value: u }) : s[f] = u;
+var In = (s, f, u) => Ff(s, typeof f != "symbol" ? f + "" : f, u);
 var va = { exports: {} }, ml = {}, xa = { exports: {} }, we = {};
 /**
  * @license React
@@ -15,9 +15,9 @@ var fc;
 function Uf() {
   if (fc) return we;
   fc = 1;
-  var s = Symbol.for("react.element"), f = Symbol.for("react.portal"), c = Symbol.for("react.fragment"), _ = Symbol.for("react.strict_mode"), j = Symbol.for("react.profiler"), g = Symbol.for("react.provider"), ne = Symbol.for("react.context"), G = Symbol.for("react.forward_ref"), T = Symbol.for("react.suspense"), B = Symbol.for("react.memo"), K = Symbol.for("react.lazy"), O = Symbol.iterator;
-  function N(u) {
-    return u === null || typeof u != "object" ? null : (u = O && u[O] || u["@@iterator"], typeof u == "function" ? u : null);
+  var s = Symbol.for("react.element"), f = Symbol.for("react.portal"), u = Symbol.for("react.fragment"), _ = Symbol.for("react.strict_mode"), j = Symbol.for("react.profiler"), g = Symbol.for("react.provider"), ne = Symbol.for("react.context"), G = Symbol.for("react.forward_ref"), T = Symbol.for("react.suspense"), B = Symbol.for("react.memo"), K = Symbol.for("react.lazy"), O = Symbol.iterator;
+  function N(c) {
+    return c === null || typeof c != "object" ? null : (c = O && c[O] || c["@@iterator"], typeof c == "function" ? c : null);
   }
   var de = { isMounted: function() {
     return !1;
@@ -25,25 +25,25 @@ function Uf() {
   }, enqueueReplaceState: function() {
   }, enqueueSetState: function() {
   } }, je = Object.assign, ie = {};
-  function A(u, w, U) {
-    this.props = u, this.context = w, this.refs = ie, this.updater = U || de;
+  function A(c, w, U) {
+    this.props = c, this.context = w, this.refs = ie, this.updater = U || de;
   }
-  A.prototype.isReactComponent = {}, A.prototype.setState = function(u, w) {
-    if (typeof u != "object" && typeof u != "function" && u != null) throw Error("setState(...): takes an object of state variables to update or a function which returns an object of state variables.");
-    this.updater.enqueueSetState(this, u, w, "setState");
-  }, A.prototype.forceUpdate = function(u) {
-    this.updater.enqueueForceUpdate(this, u, "forceUpdate");
+  A.prototype.isReactComponent = {}, A.prototype.setState = function(c, w) {
+    if (typeof c != "object" && typeof c != "function" && c != null) throw Error("setState(...): takes an object of state variables to update or a function which returns an object of state variables.");
+    this.updater.enqueueSetState(this, c, w, "setState");
+  }, A.prototype.forceUpdate = function(c) {
+    this.updater.enqueueForceUpdate(this, c, "forceUpdate");
   };
   function me() {
   }
   me.prototype = A.prototype;
-  function Z(u, w, U) {
-    this.props = u, this.context = w, this.refs = ie, this.updater = U || de;
+  function Z(c, w, U) {
+    this.props = c, this.context = w, this.refs = ie, this.updater = U || de;
   }
   var Ne = Z.prototype = new me();
   Ne.constructor = Z, je(Ne, A.prototype), Ne.isPureReactComponent = !0;
   var ve = Array.isArray, be = Object.prototype.hasOwnProperty, I = { current: null }, P = { key: !0, ref: !0, __self: !0, __source: !0 };
-  function H(u, w, U) {
+  function H(c, w, U) {
     var S, L = {}, X = null, pe = null;
     if (w != null) for (S in w.ref !== void 0 && (pe = w.ref), w.key !== void 0 && (X = "" + w.key), w) be.call(w, S) && !P.hasOwnProperty(S) && (L[S] = w[S]);
     var ge = arguments.length - 2;
@@ -52,98 +52,98 @@ function Uf() {
       for (var se = Array(ge), _e = 0; _e < ge; _e++) se[_e] = arguments[_e + 2];
       L.children = se;
     }
-    if (u && u.defaultProps) for (S in ge = u.defaultProps, ge) L[S] === void 0 && (L[S] = ge[S]);
-    return { $$typeof: s, type: u, key: X, ref: pe, props: L, _owner: I.current };
+    if (c && c.defaultProps) for (S in ge = c.defaultProps, ge) L[S] === void 0 && (L[S] = ge[S]);
+    return { $$typeof: s, type: c, key: X, ref: pe, props: L, _owner: I.current };
   }
-  function q(u, w) {
-    return { $$typeof: s, type: u.type, key: w, ref: u.ref, props: u.props, _owner: u._owner };
+  function q(c, w) {
+    return { $$typeof: s, type: c.type, key: w, ref: c.ref, props: c.props, _owner: c._owner };
   }
-  function z(u) {
-    return typeof u == "object" && u !== null && u.$$typeof === s;
+  function z(c) {
+    return typeof c == "object" && c !== null && c.$$typeof === s;
   }
-  function Se(u) {
+  function Se(c) {
     var w = { "=": "=0", ":": "=2" };
-    return "$" + u.replace(/[=:]/g, function(U) {
+    return "$" + c.replace(/[=:]/g, function(U) {
       return w[U];
     });
   }
   var ze = /\/+/g;
-  function ke(u, w) {
-    return typeof u == "object" && u !== null && u.key != null ? Se("" + u.key) : w.toString(36);
+  function ke(c, w) {
+    return typeof c == "object" && c !== null && c.key != null ? Se("" + c.key) : w.toString(36);
   }
-  function V(u, w, U, S, L) {
-    var X = typeof u;
-    (X === "undefined" || X === "boolean") && (u = null);
+  function V(c, w, U, S, L) {
+    var X = typeof c;
+    (X === "undefined" || X === "boolean") && (c = null);
     var pe = !1;
-    if (u === null) pe = !0;
+    if (c === null) pe = !0;
     else switch (X) {
       case "string":
       case "number":
         pe = !0;
         break;
       case "object":
-        switch (u.$$typeof) {
+        switch (c.$$typeof) {
           case s:
           case f:
             pe = !0;
         }
     }
-    if (pe) return pe = u, L = L(pe), u = S === "" ? "." + ke(pe, 0) : S, ve(L) ? (U = "", u != null && (U = u.replace(ze, "$&/") + "/"), V(L, w, U, "", function(_e) {
+    if (pe) return pe = c, L = L(pe), c = S === "" ? "." + ke(pe, 0) : S, ve(L) ? (U = "", c != null && (U = c.replace(ze, "$&/") + "/"), V(L, w, U, "", function(_e) {
       return _e;
-    })) : L != null && (z(L) && (L = q(L, U + (!L.key || pe && pe.key === L.key ? "" : ("" + L.key).replace(ze, "$&/") + "/") + u)), w.push(L)), 1;
-    if (pe = 0, S = S === "" ? "." : S + ":", ve(u)) for (var ge = 0; ge < u.length; ge++) {
-      X = u[ge];
+    })) : L != null && (z(L) && (L = q(L, U + (!L.key || pe && pe.key === L.key ? "" : ("" + L.key).replace(ze, "$&/") + "/") + c)), w.push(L)), 1;
+    if (pe = 0, S = S === "" ? "." : S + ":", ve(c)) for (var ge = 0; ge < c.length; ge++) {
+      X = c[ge];
       var se = S + ke(X, ge);
       pe += V(X, w, U, se, L);
     }
-    else if (se = N(u), typeof se == "function") for (u = se.call(u), ge = 0; !(X = u.next()).done; ) X = X.value, se = S + ke(X, ge++), pe += V(X, w, U, se, L);
-    else if (X === "object") throw w = String(u), Error("Objects are not valid as a React child (found: " + (w === "[object Object]" ? "object with keys {" + Object.keys(u).join(", ") + "}" : w) + "). If you meant to render a collection of children, use an array instead.");
+    else if (se = N(c), typeof se == "function") for (c = se.call(c), ge = 0; !(X = c.next()).done; ) X = X.value, se = S + ke(X, ge++), pe += V(X, w, U, se, L);
+    else if (X === "object") throw w = String(c), Error("Objects are not valid as a React child (found: " + (w === "[object Object]" ? "object with keys {" + Object.keys(c).join(", ") + "}" : w) + "). If you meant to render a collection of children, use an array instead.");
     return pe;
   }
-  function ee(u, w, U) {
-    if (u == null) return u;
+  function ee(c, w, U) {
+    if (c == null) return c;
     var S = [], L = 0;
-    return V(u, S, "", "", function(X) {
+    return V(c, S, "", "", function(X) {
       return w.call(U, X, L++);
     }), S;
   }
-  function ye(u) {
-    if (u._status === -1) {
-      var w = u._result;
+  function ye(c) {
+    if (c._status === -1) {
+      var w = c._result;
       w = w(), w.then(function(U) {
-        (u._status === 0 || u._status === -1) && (u._status = 1, u._result = U);
+        (c._status === 0 || c._status === -1) && (c._status = 1, c._result = U);
       }, function(U) {
-        (u._status === 0 || u._status === -1) && (u._status = 2, u._result = U);
-      }), u._status === -1 && (u._status = 0, u._result = w);
+        (c._status === 0 || c._status === -1) && (c._status = 2, c._result = U);
+      }), c._status === -1 && (c._status = 0, c._result = w);
     }
-    if (u._status === 1) return u._result.default;
-    throw u._result;
+    if (c._status === 1) return c._result.default;
+    throw c._result;
   }
   var fe = { current: null }, R = { transition: null }, F = { ReactCurrentDispatcher: fe, ReactCurrentBatchConfig: R, ReactCurrentOwner: I };
   function $() {
     throw Error("act(...) is not supported in production builds of React.");
   }
-  return we.Children = { map: ee, forEach: function(u, w, U) {
-    ee(u, function() {
+  return we.Children = { map: ee, forEach: function(c, w, U) {
+    ee(c, function() {
       w.apply(this, arguments);
     }, U);
-  }, count: function(u) {
+  }, count: function(c) {
     var w = 0;
-    return ee(u, function() {
+    return ee(c, function() {
       w++;
     }), w;
-  }, toArray: function(u) {
-    return ee(u, function(w) {
+  }, toArray: function(c) {
+    return ee(c, function(w) {
       return w;
     }) || [];
-  }, only: function(u) {
-    if (!z(u)) throw Error("React.Children.only expected to receive a single React element child.");
-    return u;
-  } }, we.Component = A, we.Fragment = c, we.Profiler = j, we.PureComponent = Z, we.StrictMode = _, we.Suspense = T, we.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED = F, we.act = $, we.cloneElement = function(u, w, U) {
-    if (u == null) throw Error("React.cloneElement(...): The argument must be a React element, but you passed " + u + ".");
-    var S = je({}, u.props), L = u.key, X = u.ref, pe = u._owner;
+  }, only: function(c) {
+    if (!z(c)) throw Error("React.Children.only expected to receive a single React element child.");
+    return c;
+  } }, we.Component = A, we.Fragment = u, we.Profiler = j, we.PureComponent = Z, we.StrictMode = _, we.Suspense = T, we.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED = F, we.act = $, we.cloneElement = function(c, w, U) {
+    if (c == null) throw Error("React.cloneElement(...): The argument must be a React element, but you passed " + c + ".");
+    var S = je({}, c.props), L = c.key, X = c.ref, pe = c._owner;
     if (w != null) {
-      if (w.ref !== void 0 && (X = w.ref, pe = I.current), w.key !== void 0 && (L = "" + w.key), u.type && u.type.defaultProps) var ge = u.type.defaultProps;
+      if (w.ref !== void 0 && (X = w.ref, pe = I.current), w.key !== void 0 && (L = "" + w.key), c.type && c.type.defaultProps) var ge = c.type.defaultProps;
       for (se in w) be.call(w, se) && !P.hasOwnProperty(se) && (S[se] = w[se] === void 0 && ge !== void 0 ? ge[se] : w[se]);
     }
     var se = arguments.length - 2;
@@ -153,55 +153,55 @@ function Uf() {
       for (var _e = 0; _e < se; _e++) ge[_e] = arguments[_e + 2];
       S.children = ge;
     }
-    return { $$typeof: s, type: u.type, key: L, ref: X, props: S, _owner: pe };
-  }, we.createContext = function(u) {
-    return u = { $$typeof: ne, _currentValue: u, _currentValue2: u, _threadCount: 0, Provider: null, Consumer: null, _defaultValue: null, _globalName: null }, u.Provider = { $$typeof: g, _context: u }, u.Consumer = u;
-  }, we.createElement = H, we.createFactory = function(u) {
-    var w = H.bind(null, u);
-    return w.type = u, w;
+    return { $$typeof: s, type: c.type, key: L, ref: X, props: S, _owner: pe };
+  }, we.createContext = function(c) {
+    return c = { $$typeof: ne, _currentValue: c, _currentValue2: c, _threadCount: 0, Provider: null, Consumer: null, _defaultValue: null, _globalName: null }, c.Provider = { $$typeof: g, _context: c }, c.Consumer = c;
+  }, we.createElement = H, we.createFactory = function(c) {
+    var w = H.bind(null, c);
+    return w.type = c, w;
   }, we.createRef = function() {
     return { current: null };
-  }, we.forwardRef = function(u) {
-    return { $$typeof: G, render: u };
-  }, we.isValidElement = z, we.lazy = function(u) {
-    return { $$typeof: K, _payload: { _status: -1, _result: u }, _init: ye };
-  }, we.memo = function(u, w) {
-    return { $$typeof: B, type: u, compare: w === void 0 ? null : w };
-  }, we.startTransition = function(u) {
+  }, we.forwardRef = function(c) {
+    return { $$typeof: G, render: c };
+  }, we.isValidElement = z, we.lazy = function(c) {
+    return { $$typeof: K, _payload: { _status: -1, _result: c }, _init: ye };
+  }, we.memo = function(c, w) {
+    return { $$typeof: B, type: c, compare: w === void 0 ? null : w };
+  }, we.startTransition = function(c) {
     var w = R.transition;
     R.transition = {};
     try {
-      u();
+      c();
     } finally {
       R.transition = w;
     }
-  }, we.unstable_act = $, we.useCallback = function(u, w) {
-    return fe.current.useCallback(u, w);
-  }, we.useContext = function(u) {
-    return fe.current.useContext(u);
+  }, we.unstable_act = $, we.useCallback = function(c, w) {
+    return fe.current.useCallback(c, w);
+  }, we.useContext = function(c) {
+    return fe.current.useContext(c);
   }, we.useDebugValue = function() {
-  }, we.useDeferredValue = function(u) {
-    return fe.current.useDeferredValue(u);
-  }, we.useEffect = function(u, w) {
-    return fe.current.useEffect(u, w);
+  }, we.useDeferredValue = function(c) {
+    return fe.current.useDeferredValue(c);
+  }, we.useEffect = function(c, w) {
+    return fe.current.useEffect(c, w);
   }, we.useId = function() {
     return fe.current.useId();
-  }, we.useImperativeHandle = function(u, w, U) {
-    return fe.current.useImperativeHandle(u, w, U);
-  }, we.useInsertionEffect = function(u, w) {
-    return fe.current.useInsertionEffect(u, w);
-  }, we.useLayoutEffect = function(u, w) {
-    return fe.current.useLayoutEffect(u, w);
-  }, we.useMemo = function(u, w) {
-    return fe.current.useMemo(u, w);
-  }, we.useReducer = function(u, w, U) {
-    return fe.current.useReducer(u, w, U);
-  }, we.useRef = function(u) {
-    return fe.current.useRef(u);
-  }, we.useState = function(u) {
-    return fe.current.useState(u);
-  }, we.useSyncExternalStore = function(u, w, U) {
-    return fe.current.useSyncExternalStore(u, w, U);
+  }, we.useImperativeHandle = function(c, w, U) {
+    return fe.current.useImperativeHandle(c, w, U);
+  }, we.useInsertionEffect = function(c, w) {
+    return fe.current.useInsertionEffect(c, w);
+  }, we.useLayoutEffect = function(c, w) {
+    return fe.current.useLayoutEffect(c, w);
+  }, we.useMemo = function(c, w) {
+    return fe.current.useMemo(c, w);
+  }, we.useReducer = function(c, w, U) {
+    return fe.current.useReducer(c, w, U);
+  }, we.useRef = function(c) {
+    return fe.current.useRef(c);
+  }, we.useState = function(c) {
+    return fe.current.useState(c);
+  }, we.useSyncExternalStore = function(c, w, U) {
+    return fe.current.useSyncExternalStore(c, w, U);
   }, we.useTransition = function() {
     return fe.current.useTransition();
   }, we.version = "18.3.1", we;
@@ -223,7 +223,7 @@ var mc;
 function Hf() {
   if (mc) return ml;
   mc = 1;
-  var s = La(), f = Symbol.for("react.element"), c = Symbol.for("react.fragment"), _ = Object.prototype.hasOwnProperty, j = s.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentOwner, g = { key: !0, ref: !0, __self: !0, __source: !0 };
+  var s = La(), f = Symbol.for("react.element"), u = Symbol.for("react.fragment"), _ = Object.prototype.hasOwnProperty, j = s.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentOwner, g = { key: !0, ref: !0, __self: !0, __source: !0 };
   function ne(G, T, B) {
     var K, O = {}, N = null, de = null;
     B !== void 0 && (N = "" + B), T.key !== void 0 && (N = "" + T.key), T.ref !== void 0 && (de = T.ref);
@@ -231,7 +231,7 @@ function Hf() {
     if (G && G.defaultProps) for (K in T = G.defaultProps, T) O[K] === void 0 && (O[K] = T[K]);
     return { $$typeof: f, type: G, key: N, ref: de, props: O, _owner: j.current };
   }
-  return ml.Fragment = c, ml.jsx = ne, ml.jsxs = ne, ml;
+  return ml.Fragment = u, ml.jsx = ne, ml.jsxs = ne, ml;
 }
 var hc;
 function Vf() {
@@ -254,12 +254,12 @@ function Wf() {
       var $ = R.length;
       R.push(F);
       e: for (; 0 < $; ) {
-        var u = $ - 1 >>> 1, w = R[u];
-        if (0 < j(w, F)) R[u] = F, R[$] = w, $ = u;
+        var c = $ - 1 >>> 1, w = R[c];
+        if (0 < j(w, F)) R[c] = F, R[$] = w, $ = c;
         else break e;
       }
     }
-    function c(R) {
+    function u(R) {
       return R.length === 0 ? null : R[0];
     }
     function _(R) {
@@ -267,10 +267,10 @@ function Wf() {
       var F = R[0], $ = R.pop();
       if ($ !== F) {
         R[0] = $;
-        e: for (var u = 0, w = R.length, U = w >>> 1; u < U; ) {
-          var S = 2 * (u + 1) - 1, L = R[S], X = S + 1, pe = R[X];
-          if (0 > j(L, $)) X < w && 0 > j(pe, L) ? (R[u] = pe, R[X] = $, u = X) : (R[u] = L, R[S] = $, u = S);
-          else if (X < w && 0 > j(pe, $)) R[u] = pe, R[X] = $, u = X;
+        e: for (var c = 0, w = R.length, U = w >>> 1; c < U; ) {
+          var S = 2 * (c + 1) - 1, L = R[S], X = S + 1, pe = R[X];
+          if (0 > j(L, $)) X < w && 0 > j(pe, L) ? (R[c] = pe, R[X] = $, c = X) : (R[c] = L, R[S] = $, c = S);
+          else if (X < w && 0 > j(pe, $)) R[c] = pe, R[X] = $, c = X;
           else break e;
         }
       }
@@ -294,17 +294,17 @@ function Wf() {
     var T = [], B = [], K = 1, O = null, N = 3, de = !1, je = !1, ie = !1, A = typeof setTimeout == "function" ? setTimeout : null, me = typeof clearTimeout == "function" ? clearTimeout : null, Z = typeof setImmediate < "u" ? setImmediate : null;
     typeof navigator < "u" && navigator.scheduling !== void 0 && navigator.scheduling.isInputPending !== void 0 && navigator.scheduling.isInputPending.bind(navigator.scheduling);
     function Ne(R) {
-      for (var F = c(B); F !== null; ) {
+      for (var F = u(B); F !== null; ) {
         if (F.callback === null) _(B);
         else if (F.startTime <= R) _(B), F.sortIndex = F.expirationTime, f(T, F);
         else break;
-        F = c(B);
+        F = u(B);
       }
     }
     function ve(R) {
-      if (ie = !1, Ne(R), !je) if (c(T) !== null) je = !0, ye(be);
+      if (ie = !1, Ne(R), !je) if (u(T) !== null) je = !0, ye(be);
       else {
-        var F = c(B);
+        var F = u(B);
         F !== null && fe(ve, F.startTime - R);
       }
     }
@@ -312,18 +312,18 @@ function Wf() {
       je = !1, ie && (ie = !1, me(H), H = -1), de = !0;
       var $ = N;
       try {
-        for (Ne(F), O = c(T); O !== null && (!(O.expirationTime > F) || R && !Se()); ) {
-          var u = O.callback;
-          if (typeof u == "function") {
+        for (Ne(F), O = u(T); O !== null && (!(O.expirationTime > F) || R && !Se()); ) {
+          var c = O.callback;
+          if (typeof c == "function") {
             O.callback = null, N = O.priorityLevel;
-            var w = u(O.expirationTime <= F);
-            F = s.unstable_now(), typeof w == "function" ? O.callback = w : O === c(T) && _(T), Ne(F);
+            var w = c(O.expirationTime <= F);
+            F = s.unstable_now(), typeof w == "function" ? O.callback = w : O === u(T) && _(T), Ne(F);
           } else _(T);
-          O = c(T);
+          O = u(T);
         }
         if (O !== null) var U = !0;
         else {
-          var S = c(B);
+          var S = u(B);
           S !== null && fe(ve, S.startTime - F), U = !1;
         }
         return U;
@@ -376,7 +376,7 @@ function Wf() {
     }, s.unstable_getCurrentPriorityLevel = function() {
       return N;
     }, s.unstable_getFirstCallbackNode = function() {
-      return c(T);
+      return u(T);
     }, s.unstable_next = function(R) {
       switch (N) {
         case 1:
@@ -415,8 +415,8 @@ function Wf() {
         N = $;
       }
     }, s.unstable_scheduleCallback = function(R, F, $) {
-      var u = s.unstable_now();
-      switch (typeof $ == "object" && $ !== null ? ($ = $.delay, $ = typeof $ == "number" && 0 < $ ? u + $ : u) : $ = u, R) {
+      var c = s.unstable_now();
+      switch (typeof $ == "object" && $ !== null ? ($ = $.delay, $ = typeof $ == "number" && 0 < $ ? c + $ : c) : $ = c, R) {
         case 1:
           var w = -1;
           break;
@@ -432,7 +432,7 @@ function Wf() {
         default:
           w = 5e3;
       }
-      return w = $ + w, R = { id: K++, callback: F, priorityLevel: R, startTime: $, expirationTime: w, sortIndex: -1 }, $ > u ? (R.sortIndex = $, f(B, R), c(T) === null && R === c(B) && (ie ? (me(H), H = -1) : ie = !0, fe(ve, $ - u))) : (R.sortIndex = w, f(T, R), je || de || (je = !0, ye(be))), R;
+      return w = $ + w, R = { id: K++, callback: F, priorityLevel: R, startTime: $, expirationTime: w, sortIndex: -1 }, $ > c ? (R.sortIndex = $, f(B, R), u(T) === null && R === u(B) && (ie ? (me(H), H = -1) : ie = !0, fe(ve, $ - c))) : (R.sortIndex = w, f(T, R), je || de || (je = !0, ye(be))), R;
     }, s.unstable_shouldYield = Se, s.unstable_wrapCallback = function(R) {
       var F = N;
       return function() {
@@ -465,7 +465,7 @@ function Qf() {
   if (xc) return Nt;
   xc = 1;
   var s = La(), f = Bf();
-  function c(e) {
+  function u(e) {
     for (var t = "https://reactjs.org/docs/error-decoder.html?invariant=" + e, n = 1; n < arguments.length; n++) t += "&args[]=" + encodeURIComponent(arguments[n]);
     return "Minified React error #" + e + "; visit " + t + " for the full message or use the non-minified dev environment for full errors and additional helpful warnings.";
   }
@@ -560,16 +560,16 @@ function Qf() {
   function F(e) {
     return e === null || typeof e != "object" ? null : (e = R && e[R] || e["@@iterator"], typeof e == "function" ? e : null);
   }
-  var $ = Object.assign, u;
+  var $ = Object.assign, c;
   function w(e) {
-    if (u === void 0) try {
+    if (c === void 0) try {
       throw Error();
     } catch (n) {
       var t = n.stack.trim().match(/\n( *(at )?)/);
-      u = t && t[1] || "";
+      c = t && t[1] || "";
     }
     return `
-` + u + e;
+` + c + e;
   }
   var U = !1;
   function S(e, t) {
@@ -838,16 +838,16 @@ function Qf() {
     }
   }
   function Ve(e, t) {
-    if (t.dangerouslySetInnerHTML != null) throw Error(c(91));
+    if (t.dangerouslySetInnerHTML != null) throw Error(u(91));
     return $({}, t, { value: void 0, defaultValue: void 0, children: "" + e._wrapperState.initialValue });
   }
   function We(e, t) {
     var n = t.value;
     if (n == null) {
       if (n = t.children, t = t.defaultValue, n != null) {
-        if (t != null) throw Error(c(92));
+        if (t != null) throw Error(u(92));
         if (rt(n)) {
-          if (1 < n.length) throw Error(c(93));
+          if (1 < n.length) throw Error(u(93));
           n = n[0];
         }
         t = n;
@@ -963,12 +963,12 @@ function Qf() {
   var Wn = $({ menuitem: !0 }, { area: !0, base: !0, br: !0, col: !0, embed: !0, hr: !0, img: !0, input: !0, keygen: !0, link: !0, meta: !0, param: !0, source: !0, track: !0, wbr: !0 });
   function xe(e, t) {
     if (t) {
-      if (Wn[e] && (t.children != null || t.dangerouslySetInnerHTML != null)) throw Error(c(137, e));
+      if (Wn[e] && (t.children != null || t.dangerouslySetInnerHTML != null)) throw Error(u(137, e));
       if (t.dangerouslySetInnerHTML != null) {
-        if (t.children != null) throw Error(c(60));
-        if (typeof t.dangerouslySetInnerHTML != "object" || !("__html" in t.dangerouslySetInnerHTML)) throw Error(c(61));
+        if (t.children != null) throw Error(u(60));
+        if (typeof t.dangerouslySetInnerHTML != "object" || !("__html" in t.dangerouslySetInnerHTML)) throw Error(u(61));
       }
-      if (t.style != null && typeof t.style != "object") throw Error(c(62));
+      if (t.style != null && typeof t.style != "object") throw Error(u(62));
     }
   }
   function v(e, t) {
@@ -994,7 +994,7 @@ function Qf() {
   var Ye = null, Ct = null, Ue = null;
   function yl(e) {
     if (e = Jr(e)) {
-      if (typeof Ye != "function") throw Error(c(280));
+      if (typeof Ye != "function") throw Error(u(280));
       var t = e.stateNode;
       t && (t = Bl(t), Ye(e.stateNode, e.type, t));
     }
@@ -1047,7 +1047,7 @@ function Qf() {
         e = !1;
     }
     if (e) return null;
-    if (n && typeof n != "function") throw Error(c(231, t, typeof n));
+    if (n && typeof n != "function") throw Error(u(231, t, typeof n));
     return n;
   }
   var Qn = !1;
@@ -1078,7 +1078,7 @@ function Qf() {
       if (xn) {
         var b = ur;
         xn = !1, ur = null;
-      } else throw Error(c(198));
+      } else throw Error(u(198));
       Gn || (Gn = !0, cr = b);
     }
   }
@@ -1101,12 +1101,12 @@ function Qf() {
     return null;
   }
   function re(e) {
-    if (m(e) !== e) throw Error(c(188));
+    if (m(e) !== e) throw Error(u(188));
   }
   function ue(e) {
     var t = e.alternate;
     if (!t) {
-      if (t = m(e), t === null) throw Error(c(188));
+      if (t = m(e), t === null) throw Error(u(188));
       return t !== e ? null : e;
     }
     for (var n = e, r = t; ; ) {
@@ -1126,7 +1126,7 @@ function Qf() {
           if (i === r) return re(l), t;
           i = i.sibling;
         }
-        throw Error(c(188));
+        throw Error(u(188));
       }
       if (n.return !== r.return) n = l, r = i;
       else {
@@ -1153,12 +1153,12 @@ function Qf() {
             }
             d = d.sibling;
           }
-          if (!a) throw Error(c(189));
+          if (!a) throw Error(u(189));
         }
       }
-      if (n.alternate !== r) throw Error(c(190));
+      if (n.alternate !== r) throw Error(u(190));
     }
-    if (n.tag !== 3) throw Error(c(188));
+    if (n.tag !== 3) throw Error(u(188));
     return n.stateNode.current === n ? e : t;
   }
   function De(e) {
@@ -2178,7 +2178,7 @@ function Qf() {
 `).replace(Kd, "");
   }
   function Vl(e, t, n) {
-    if (t = Ps(t), Ps(e) !== t && n) throw Error(c(425));
+    if (t = Ps(t), Ps(e) !== t && n) throw Error(u(425));
   }
   function Wl() {
   }
@@ -2255,7 +2255,7 @@ function Qf() {
   }
   function xr(e) {
     if (e.tag === 5 || e.tag === 6) return e.stateNode;
-    throw Error(c(33));
+    throw Error(u(33));
   }
   function Bl(e) {
     return e[qr] || null;
@@ -2287,14 +2287,14 @@ function Qf() {
     $e(yt), $e(ct);
   }
   function Ds(e, t, n) {
-    if (ct.current !== En) throw Error(c(168));
+    if (ct.current !== En) throw Error(u(168));
     Re(ct, t), Re(yt, n);
   }
   function Ls(e, t, n) {
     var r = e.stateNode;
     if (t = t.childContextTypes, typeof r.getChildContext != "function") return n;
     r = r.getChildContext();
-    for (var l in r) if (!(l in t)) throw Error(c(108, pe(e) || "Unknown", l));
+    for (var l in r) if (!(l in t)) throw Error(u(108, pe(e) || "Unknown", l));
     return $({}, n, r);
   }
   function Gl(e) {
@@ -2302,7 +2302,7 @@ function Qf() {
   }
   function $s(e, t, n) {
     var r = e.stateNode;
-    if (!r) throw Error(c(169));
+    if (!r) throw Error(u(169));
     n ? (e = Ls(e, t, Xn), r.__reactInternalMemoizedMergedChildContext = e, $e(yt), $e(ct), Re(ct, e)) : $e(yt), Re(yt, n);
   }
   var un = null, Zl = !1, ho = !1;
@@ -2383,13 +2383,13 @@ function Qf() {
       if (t) {
         var n = t;
         if (!Fs(e, t)) {
-          if (xo(e)) throw Error(c(418));
+          if (xo(e)) throw Error(u(418));
           t = jn(n.nextSibling);
           var r = zt;
           t && Fs(e, t) ? As(r, n) : (e.flags = e.flags & -4097 | 2, Oe = !1, zt = e);
         }
       } else {
-        if (xo(e)) throw Error(c(418));
+        if (xo(e)) throw Error(u(418));
         e.flags = e.flags & -4097 | 2, Oe = !1, zt = e;
       }
     }
@@ -2403,11 +2403,11 @@ function Qf() {
     if (!Oe) return Us(e), Oe = !0, !1;
     var t;
     if ((t = e.tag !== 3) && !(t = e.tag !== 5) && (t = e.type, t = t !== "head" && t !== "body" && !uo(e.type, e.memoizedProps)), t && (t = Mt)) {
-      if (xo(e)) throw Hs(), Error(c(418));
+      if (xo(e)) throw Hs(), Error(u(418));
       for (; t; ) As(e, t), t = jn(t.nextSibling);
     }
     if (Us(e), e.tag === 13) {
-      if (e = e.memoizedState, e = e !== null ? e.dehydrated : null, !e) throw Error(c(317));
+      if (e = e.memoizedState, e = e !== null ? e.dehydrated : null, !e) throw Error(u(317));
       e: {
         for (e = e.nextSibling, t = 0; e; ) {
           if (e.nodeType === 8) {
@@ -2441,23 +2441,23 @@ function Qf() {
     if (e = n.ref, e !== null && typeof e != "function" && typeof e != "object") {
       if (n._owner) {
         if (n = n._owner, n) {
-          if (n.tag !== 1) throw Error(c(309));
+          if (n.tag !== 1) throw Error(u(309));
           var r = n.stateNode;
         }
-        if (!r) throw Error(c(147, e));
+        if (!r) throw Error(u(147, e));
         var l = r, i = "" + e;
         return t !== null && t.ref !== null && typeof t.ref == "function" && t.ref._stringRef === i ? t.ref : (t = function(a) {
           var d = l.refs;
           a === null ? delete d[i] : d[i] = a;
         }, t._stringRef = i, t);
       }
-      if (typeof e != "string") throw Error(c(284));
-      if (!n._owner) throw Error(c(290, e));
+      if (typeof e != "string") throw Error(u(284));
+      if (!n._owner) throw Error(u(290, e));
     }
     return e;
   }
   function ql(e, t) {
-    throw e = Object.prototype.toString.call(t), Error(c(31, e === "[object Object]" ? "object with keys {" + Object.keys(t).join(", ") + "}" : e));
+    throw e = Object.prototype.toString.call(t), Error(u(31, e === "[object Object]" ? "object with keys {" + Object.keys(t).join(", ") + "}" : e));
   }
   function Vs(e) {
     var t = e._init;
@@ -2579,8 +2579,8 @@ function Qf() {
     }
     function te(x, h, y, D) {
       var le = F(y);
-      if (typeof le != "function") throw Error(c(150));
-      if (y = le.call(y), y == null) throw Error(c(151));
+      if (typeof le != "function") throw Error(u(150));
+      if (y = le.call(y), y == null) throw Error(u(151));
       for (var oe = le = null, ae = h, he = h = 0, ot = null, Me = y.next(); ae !== null && !Me.done; he++, Me = y.next()) {
         ae.index > he ? (ot = ae, ae = null) : ot = ae.sibling;
         var On = C(x, ae, Me.value, D);
@@ -2675,7 +2675,7 @@ function Qf() {
   function Ot(e) {
     var t = e._currentValue;
     if (wo !== e) if (e = { context: e, memoizedValue: t, next: null }, jr === null) {
-      if (ei === null) throw Error(c(308));
+      if (ei === null) throw Error(u(308));
       jr = e, ei.dependencies = { lanes: 0, firstContext: e };
     } else jr = jr.next = e;
     return t;
@@ -2800,14 +2800,14 @@ function Qf() {
     if (e = t.effects, t.effects = null, e !== null) for (t = 0; t < e.length; t++) {
       var r = e[t], l = r.callback;
       if (l !== null) {
-        if (r.callback = null, r = n, typeof l != "function") throw Error(c(191, l));
+        if (r.callback = null, r = n, typeof l != "function") throw Error(u(191, l));
         l.call(r);
       }
     }
   }
   var tl = {}, en = Cn(tl), nl = Cn(tl), rl = Cn(tl);
   function Jn(e) {
-    if (e === tl) throw Error(c(174));
+    if (e === tl) throw Error(u(174));
     return e;
   }
   function Eo(e, t) {
@@ -2860,7 +2860,7 @@ function Qf() {
   }
   var li = ve.ReactCurrentDispatcher, Po = ve.ReactCurrentBatchConfig, er = 0, Fe = null, et = null, lt = null, ii = !1, ll = !1, il = 0, of = 0;
   function dt() {
-    throw Error(c(321));
+    throw Error(u(321));
   }
   function _o(e, t) {
     if (t === null) return !1;
@@ -2871,11 +2871,11 @@ function Qf() {
     if (er = i, Fe = t, t.memoizedState = null, t.updateQueue = null, t.lanes = 0, li.current = e === null || e.memoizedState === null ? cf : df, e = n(r, l), ll) {
       i = 0;
       do {
-        if (ll = !1, il = 0, 25 <= i) throw Error(c(301));
+        if (ll = !1, il = 0, 25 <= i) throw Error(u(301));
         i += 1, lt = et = null, t.updateQueue = null, li.current = ff, e = n(r, l);
       } while (ll);
     }
-    if (li.current = si, t = et !== null && et.next !== null, er = 0, lt = et = Fe = null, ii = !1, t) throw Error(c(300));
+    if (li.current = si, t = et !== null && et.next !== null, er = 0, lt = et = Fe = null, ii = !1, t) throw Error(u(300));
     return e;
   }
   function Do() {
@@ -2894,7 +2894,7 @@ function Qf() {
     var t = lt === null ? Fe.memoizedState : lt.next;
     if (t !== null) lt = t, et = e;
     else {
-      if (e === null) throw Error(c(310));
+      if (e === null) throw Error(u(310));
       et = e, e = { memoizedState: et.memoizedState, baseState: et.baseState, baseQueue: et.baseQueue, queue: et.queue, next: null }, lt === null ? Fe.memoizedState = lt = e : lt = lt.next = e;
     }
     return lt;
@@ -2904,7 +2904,7 @@ function Qf() {
   }
   function Lo(e) {
     var t = It(), n = t.queue;
-    if (n === null) throw Error(c(311));
+    if (n === null) throw Error(u(311));
     n.lastRenderedReducer = e;
     var r = et, l = r.baseQueue, i = n.pending;
     if (i !== null) {
@@ -2944,7 +2944,7 @@ function Qf() {
   }
   function $o(e) {
     var t = It(), n = t.queue;
-    if (n === null) throw Error(c(311));
+    if (n === null) throw Error(u(311));
     n.lastRenderedReducer = e;
     var r = n.dispatch, l = n.pending, i = t.memoizedState;
     if (l !== null) {
@@ -2962,7 +2962,7 @@ function Qf() {
   function qs(e, t) {
     var n = Fe, r = It(), l = t(), i = !Ht(r.memoizedState, l);
     if (i && (r.memoizedState = l, wt = !0), r = r.queue, Oo(tu.bind(null, n, r, e), [e]), r.getSnapshot !== t || i || lt !== null && lt.memoizedState.tag & 1) {
-      if (n.flags |= 2048, al(9, eu.bind(null, n, r, l, t), void 0, null), it === null) throw Error(c(349));
+      if (n.flags |= 2048, al(9, eu.bind(null, n, r, l, t), void 0, null), it === null) throw Error(u(349));
       (er & 30) !== 0 || Js(n, t, l);
     }
     return l;
@@ -3145,10 +3145,10 @@ function Qf() {
   }, useSyncExternalStore: function(e, t, n) {
     var r = Fe, l = tn();
     if (Oe) {
-      if (n === void 0) throw Error(c(407));
+      if (n === void 0) throw Error(u(407));
       n = n();
     } else {
-      if (n = t(), it === null) throw Error(c(349));
+      if (n = t(), it === null) throw Error(u(349));
       (er & 30) !== 0 || Js(r, t, n);
     }
     l.memoizedState = n;
@@ -3425,11 +3425,11 @@ Error generating stack: ` + i.message + `
   }
   function hf(e, t, n, r, l, i, a) {
     if (n)
-      return t.flags & 256 ? (t.flags &= -257, r = Uo(Error(c(422))), ci(e, t, a, r)) : t.memoizedState !== null ? (t.child = e.child, t.flags |= 128, null) : (i = r.fallback, l = t.mode, r = Si({ mode: "visible", children: r.children }, l, 0, null), i = ir(i, l, a, null), i.flags |= 2, r.return = t, i.return = t, r.sibling = i, t.child = r, (t.mode & 1) !== 0 && Nr(t, e.child, null, a), t.child.memoizedState = Qo(a), t.memoizedState = Bo, i);
+      return t.flags & 256 ? (t.flags &= -257, r = Uo(Error(u(422))), ci(e, t, a, r)) : t.memoizedState !== null ? (t.child = e.child, t.flags |= 128, null) : (i = r.fallback, l = t.mode, r = Si({ mode: "visible", children: r.children }, l, 0, null), i = ir(i, l, a, null), i.flags |= 2, r.return = t, i.return = t, r.sibling = i, t.child = r, (t.mode & 1) !== 0 && Nr(t, e.child, null, a), t.child.memoizedState = Qo(a), t.memoizedState = Bo, i);
     if ((t.mode & 1) === 0) return ci(e, t, a, null);
     if (l.data === "$!") {
       if (r = l.nextSibling && l.nextSibling.dataset, r) var d = r.dgst;
-      return r = d, i = Error(c(419)), r = Uo(i, r, void 0), ci(e, t, a, r);
+      return r = d, i = Error(u(419)), r = Uo(i, r, void 0), ci(e, t, a, r);
     }
     if (d = (a & e.childLanes) !== 0, wt || d) {
       if (r = it, r !== null) {
@@ -3471,7 +3471,7 @@ Error generating stack: ` + i.message + `
         }
         l = (l & (r.suspendedLanes | a)) !== 0 ? 0 : l, l !== 0 && l !== i.retryLane && (i.retryLane = l, fn(e, l), Gt(r, e, l, -1));
       }
-      return ua(), r = Uo(Error(c(421))), ci(e, t, a, r);
+      return ua(), r = Uo(Error(u(421))), ci(e, t, a, r);
     }
     return l.data === "$?" ? (t.flags |= 128, t.child = e.child, t = zf.bind(null, e), l._reactRetry = t, null) : (e = i.treeContext, Mt = jn(l.nextSibling), zt = t, Oe = !0, Vt = null, e !== null && (Lt[$t++] = cn, Lt[$t++] = dn, Lt[$t++] = Yn, cn = e.id, dn = e.overflow, Yn = t), t = Go(t, r.children), t.flags |= 4096, t);
   }
@@ -3533,7 +3533,7 @@ Error generating stack: ` + i.message + `
   }
   function mn(e, t, n) {
     if (e !== null && (t.dependencies = e.dependencies), tr |= t.lanes, (n & t.childLanes) === 0) return null;
-    if (e !== null && t.child !== e.child) throw Error(c(153));
+    if (e !== null && t.child !== e.child) throw Error(u(153));
     if (t.child !== null) {
       for (e = t.child, n = $n(e, e.pendingProps), t.child = n, n.return = t; e.sibling !== null; ) e = e.sibling, n = n.sibling = $n(e, e.pendingProps), n.return = t;
       n.sibling = null;
@@ -3678,7 +3678,7 @@ Error generating stack: ` + i.message + `
         if (n = t.type, e !== null && t.stateNode != null) Iu(e, t, n, r, l), e.ref !== t.ref && (t.flags |= 512, t.flags |= 2097152);
         else {
           if (!r) {
-            if (t.stateNode === null) throw Error(c(166));
+            if (t.stateNode === null) throw Error(u(166));
             return ft(t), null;
           }
           if (e = Jn(en.current), Kl(t)) {
@@ -3837,7 +3837,7 @@ Error generating stack: ` + i.message + `
       case 6:
         if (e && t.stateNode != null) Au(e, t, e.memoizedProps, r);
         else {
-          if (typeof r != "string" && t.stateNode === null) throw Error(c(166));
+          if (typeof r != "string" && t.stateNode === null) throw Error(u(166));
           if (n = Jn(rl.current), Jn(en.current), Kl(t)) {
             if (r = t.stateNode, n = t.memoizedProps, r[Jt] = t, (i = r.nodeValue !== n) && (e = zt, e !== null)) switch (e.tag) {
               case 3:
@@ -3855,8 +3855,8 @@ Error generating stack: ` + i.message + `
           if (Oe && Mt !== null && (t.mode & 1) !== 0 && (t.flags & 128) === 0) Hs(), Sr(), t.flags |= 98560, i = !1;
           else if (i = Kl(t), r !== null && r.dehydrated !== null) {
             if (e === null) {
-              if (!i) throw Error(c(318));
-              if (i = t.memoizedState, i = i !== null ? i.dehydrated : null, !i) throw Error(c(317));
+              if (!i) throw Error(u(318));
+              if (i = t.memoizedState, i = i !== null ? i.dehydrated : null, !i) throw Error(u(317));
               i[Jt] = t;
             } else Sr(), (t.flags & 128) === 0 && (t.memoizedState = null), t.flags |= 4;
             ft(t), i = !1;
@@ -3898,7 +3898,7 @@ Error generating stack: ` + i.message + `
       case 25:
         return null;
     }
-    throw Error(c(156, t.tag));
+    throw Error(u(156, t.tag));
   }
   function xf(e, t) {
     switch (vo(t), t.tag) {
@@ -3910,7 +3910,7 @@ Error generating stack: ` + i.message + `
         return zo(t), null;
       case 13:
         if ($e(Ae), e = t.memoizedState, e !== null && e.dehydrated !== null) {
-          if (t.alternate === null) throw Error(c(340));
+          if (t.alternate === null) throw Error(u(340));
           Sr();
         }
         return e = t.flags, e & 65536 ? (t.flags = e & -65537 | 128, t) : null;
@@ -4005,7 +4005,7 @@ Error generating stack: ` + i.message + `
           case 17:
             break;
           default:
-            throw Error(c(163));
+            throw Error(u(163));
         }
       } catch (D) {
         He(t, t.return, D);
@@ -4171,7 +4171,7 @@ Error generating stack: ` + i.message + `
           }
           d = d.return;
         }
-        if (at === null) throw Error(c(160));
+        if (at === null) throw Error(u(160));
         Wu(i, a, l), at = null, Bt = !1;
         var p = l.alternate;
         p !== null && (p.return = null), l.return = null;
@@ -4248,7 +4248,7 @@ Error generating stack: ` + i.message + `
         break;
       case 6:
         if (Qt(t, e), nn(e), r & 4) {
-          if (e.stateNode === null) throw Error(c(162));
+          if (e.stateNode === null) throw Error(u(162));
           l = e.stateNode, i = e.memoizedProps;
           try {
             l.nodeValue = i;
@@ -4359,7 +4359,7 @@ Error generating stack: ` + i.message + `
             }
             n = n.return;
           }
-          throw Error(c(160));
+          throw Error(u(160));
         }
         switch (r.tag) {
           case 5:
@@ -4374,7 +4374,7 @@ Error generating stack: ` + i.message + `
             qo(e, d, a);
             break;
           default:
-            throw Error(c(161));
+            throw Error(u(161));
         }
       } catch (p) {
         He(e, e.return, p);
@@ -4481,7 +4481,7 @@ Error generating stack: ` + i.message + `
             case 25:
               break;
             default:
-              throw Error(c(163));
+              throw Error(u(163));
           }
           pt || t.flags & 512 && Ko(t);
         } catch (C) {
@@ -4577,7 +4577,7 @@ Error generating stack: ` + i.message + `
     return (e.mode & 1) === 0 ? 1 : (Ce & 2) !== 0 && st !== 0 ? st & -st : lf.transition !== null ? (ki === 0 && (ki = Va()), ki) : (e = Pe, e !== 0 || (e = window.event, e = e === void 0 ? 16 : qa(e.type)), e);
   }
   function Gt(e, t, n, r) {
-    if (50 < fl) throw fl = 0, la = null, Error(c(185));
+    if (50 < fl) throw fl = 0, la = null, Error(u(185));
     $r(e, n, r), ((Ce & 2) === 0 || e !== it) && (e === it && ((Ce & 2) === 0 && (hi |= n), tt === 4 && Ln(e, st)), St(e, r), n === 1 && Ce === 0 && (t.mode & 1) === 0 && (Pr = Qe() + 500, Zl && zn()));
   }
   function St(e, t) {
@@ -4612,7 +4612,7 @@ Error generating stack: ` + i.message + `
     }
   }
   function Ku(e, t) {
-    if (yi = -1, ki = 0, (Ce & 6) !== 0) throw Error(c(327));
+    if (yi = -1, ki = 0, (Ce & 6) !== 0) throw Error(u(327));
     var n = e.callbackNode;
     if (_r() && e.callbackNode !== n) return null;
     var r = Ml(e, e === it ? st : 0);
@@ -4642,7 +4642,7 @@ Error generating stack: ` + i.message + `
         switch (e.finishedWork = l, e.finishedLanes = r, t) {
           case 0:
           case 1:
-            throw Error(c(345));
+            throw Error(u(345));
           case 2:
             lr(e, bt, hn);
             break;
@@ -4674,7 +4674,7 @@ Error generating stack: ` + i.message + `
             lr(e, bt, hn);
             break;
           default:
-            throw Error(c(329));
+            throw Error(u(329));
         }
       }
     }
@@ -4720,7 +4720,7 @@ Error generating stack: ` + i.message + `
     }
   }
   function qu(e) {
-    if ((Ce & 6) !== 0) throw Error(c(327));
+    if ((Ce & 6) !== 0) throw Error(u(327));
     _r();
     var t = Ml(e, 0);
     if ((t & 1) === 0) return St(e, Qe()), null;
@@ -4730,7 +4730,7 @@ Error generating stack: ` + i.message + `
       r !== 0 && (t = r, n = ia(e, r));
     }
     if (n === 1) throw n = cl, rr(e, 0), Ln(e, t), St(e, Qe()), n;
-    if (n === 6) throw Error(c(345));
+    if (n === 6) throw Error(u(345));
     return e.finishedWork = e.current.alternate, e.finishedLanes = t, lr(e, bt, hn), St(e, Qe()), null;
   }
   function aa(e, t) {
@@ -4840,7 +4840,7 @@ Error generating stack: ` + i.message + `
                 Su(i, b, t), ua();
                 break e;
               }
-              p = Error(c(426));
+              p = Error(u(426));
             }
           } else if (Oe && d.mode & 1) {
             var Ge = Nu(a);
@@ -4898,7 +4898,7 @@ Error generating stack: ` + i.message + `
         Ju(e, l);
       }
     while (!0);
-    if (bo(), Ce = n, mi.current = r, Ke !== null) throw Error(c(261));
+    if (bo(), Ce = n, mi.current = r, Ke !== null) throw Error(u(261));
     return it = null, st = 0, tt;
   }
   function Nf() {
@@ -4952,11 +4952,11 @@ Error generating stack: ` + i.message + `
     do
       _r();
     while (Rn !== null);
-    if ((Ce & 6) !== 0) throw Error(c(327));
+    if ((Ce & 6) !== 0) throw Error(u(327));
     n = e.finishedWork;
     var l = e.finishedLanes;
     if (n === null) return null;
-    if (e.finishedWork = null, e.finishedLanes = 0, n === e.current) throw Error(c(177));
+    if (e.finishedWork = null, e.finishedLanes = 0, n === e.current) throw Error(u(177));
     e.callbackNode = null, e.callbackPriority = 0;
     var i = n.lanes | n.childLanes;
     if (id(e, i), e === it && (Ke = it = null, st = 0), (n.subtreeFlags & 2064) === 0 && (n.flags & 2064) === 0 || vi || (vi = !0, oc(jl, function() {
@@ -4978,7 +4978,7 @@ Error generating stack: ` + i.message + `
       try {
         if (At.transition = null, Pe = 16 > e ? 16 : e, Rn === null) var r = !1;
         else {
-          if (e = Rn, Rn = null, xi = 0, (Ce & 6) !== 0) throw Error(c(331));
+          if (e = Rn, Rn = null, xi = 0, (Ce & 6) !== 0) throw Error(u(331));
           var l = Ce;
           for (Ce |= 4, Y = e.current; Y !== null; ) {
             var i = Y, a = i.child;
@@ -5126,7 +5126,7 @@ Error generating stack: ` + i.message + `
         r = e.stateNode;
         break;
       default:
-        throw Error(c(314));
+        throw Error(u(314));
     }
     r !== null && r.delete(t), lc(e, n);
   }
@@ -5163,7 +5163,7 @@ Error generating stack: ` + i.message + `
               t = Eu(null, t, r, Wt(r.type, e), n);
               break e;
           }
-          throw Error(c(
+          throw Error(u(
             306,
             r,
             ""
@@ -5176,14 +5176,14 @@ Error generating stack: ` + i.message + `
         return r = t.type, l = t.pendingProps, l = t.elementType === r ? l : Wt(r, l), Pu(e, t, r, l, n);
       case 3:
         e: {
-          if (_u(t), e === null) throw Error(c(387));
+          if (_u(t), e === null) throw Error(u(387));
           r = t.pendingProps, i = t.memoizedState, l = i.element, Gs(e, t), ni(t, r, null, n);
           var a = t.memoizedState;
           if (r = a.element, i.isDehydrated) if (i = { element: r, isDehydrated: !1, cache: a.cache, pendingSuspenseBoundaries: a.pendingSuspenseBoundaries, transitions: a.transitions }, t.updateQueue.baseState = i, t.memoizedState = i, t.flags & 256) {
-            l = zr(Error(c(423)), t), t = Ru(e, t, r, n, l);
+            l = zr(Error(u(423)), t), t = Ru(e, t, r, n, l);
             break e;
           } else if (r !== l) {
-            l = zr(Error(c(424)), t), t = Ru(e, t, r, n, l);
+            l = zr(Error(u(424)), t), t = Ru(e, t, r, n, l);
             break e;
           } else for (Mt = jn(t.stateNode.containerInfo.firstChild), zt = t, Oe = !0, Vt = null, n = Bs(t, null, r, n), t.child = n; n; ) n.flags = n.flags & -3 | 4096, n = n.sibling;
           else {
@@ -5245,7 +5245,7 @@ Error generating stack: ` + i.message + `
               }
             } else if (i.tag === 10) a = i.type === t.type ? null : i.child;
             else if (i.tag === 18) {
-              if (a = i.return, a === null) throw Error(c(341));
+              if (a = i.return, a === null) throw Error(u(341));
               a.lanes |= n, d = a.alternate, d !== null && (d.lanes |= n), No(a, n, t), a = i.sibling;
             } else a = i.child;
             if (a !== null) a.return = i;
@@ -5278,7 +5278,7 @@ Error generating stack: ` + i.message + `
       case 22:
         return Mu(e, t, n);
     }
-    throw Error(c(156, t.tag));
+    throw Error(u(156, t.tag));
   };
   function oc(e, t) {
     return Kt(e, t);
@@ -5340,7 +5340,7 @@ Error generating stack: ` + i.message + `
             a = 16, r = null;
             break e;
         }
-        throw Error(c(130, e == null ? e : typeof e, ""));
+        throw Error(u(130, e == null ? e : typeof e, ""));
     }
     return t = Ft(a, n, t, l), t.elementType = e, t.type = r, t.lanes = i, t;
   }
@@ -5370,7 +5370,7 @@ Error generating stack: ` + i.message + `
     if (!e) return En;
     e = e._reactInternals;
     e: {
-      if (m(e) !== e || e.tag !== 1) throw Error(c(170));
+      if (m(e) !== e || e.tag !== 1) throw Error(u(170));
       var t = e;
       do {
         switch (t.tag) {
@@ -5385,7 +5385,7 @@ Error generating stack: ` + i.message + `
         }
         t = t.return;
       } while (t !== null);
-      throw Error(c(171));
+      throw Error(u(171));
     }
     if (e.tag === 1) {
       var n = e.type;
@@ -5429,7 +5429,7 @@ Error generating stack: ` + i.message + `
   }
   Ci.prototype.render = ha.prototype.render = function(e) {
     var t = this._internalRoot;
-    if (t === null) throw Error(c(409));
+    if (t === null) throw Error(u(409));
     Ni(e, t, null, null);
   }, Ci.prototype.unmount = ha.prototype.unmount = function() {
     var e = this._internalRoot;
@@ -5554,7 +5554,7 @@ Error generating stack: ` + i.message + `
             var r = n[t];
             if (r !== e && r.form === e.form) {
               var l = Bl(r);
-              if (!l) throw Error(c(90));
+              if (!l) throw Error(u(90));
               gn(r), on(r, l);
             }
           }
@@ -5579,10 +5579,10 @@ Error generating stack: ` + i.message + `
   }
   return Nt.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED = $f, Nt.createPortal = function(e, t) {
     var n = 2 < arguments.length && arguments[2] !== void 0 ? arguments[2] : null;
-    if (!ga(t)) throw Error(c(200));
+    if (!ga(t)) throw Error(u(200));
     return Rf(e, t, null, n);
   }, Nt.createRoot = function(e, t) {
-    if (!ga(e)) throw Error(c(299));
+    if (!ga(e)) throw Error(u(299));
     var n = !1, r = "", l = cc;
     return t != null && (t.unstable_strictMode === !0 && (n = !0), t.identifierPrefix !== void 0 && (r = t.identifierPrefix), t.onRecoverableError !== void 0 && (l = t.onRecoverableError)), t = pa(e, 1, !1, null, null, n, !1, r, l), e[sn] = t.current, Yr(e.nodeType === 8 ? e.parentNode : e), new ha(t);
   }, Nt.findDOMNode = function(e) {
@@ -5590,15 +5590,15 @@ Error generating stack: ` + i.message + `
     if (e.nodeType === 1) return e;
     var t = e._reactInternals;
     if (t === void 0)
-      throw typeof e.render == "function" ? Error(c(188)) : (e = Object.keys(e).join(","), Error(c(268, e)));
+      throw typeof e.render == "function" ? Error(u(188)) : (e = Object.keys(e).join(","), Error(u(268, e)));
     return e = De(t), e = e === null ? null : e.stateNode, e;
   }, Nt.flushSync = function(e) {
     return nr(e);
   }, Nt.hydrate = function(e, t, n) {
-    if (!Ei(t)) throw Error(c(200));
+    if (!Ei(t)) throw Error(u(200));
     return zi(null, e, t, !0, n);
   }, Nt.hydrateRoot = function(e, t, n) {
-    if (!ga(e)) throw Error(c(405));
+    if (!ga(e)) throw Error(u(405));
     var r = n != null && n.hydratedSources || null, l = !1, i = "", a = cc;
     if (n != null && (n.unstable_strictMode === !0 && (l = !0), n.identifierPrefix !== void 0 && (i = n.identifierPrefix), n.onRecoverableError !== void 0 && (a = n.onRecoverableError)), t = sc(t, null, e, 1, n ?? null, l, !1, i, a), e[sn] = t.current, Yr(e), r) for (e = 0; e < r.length; e++) n = r[e], l = n._getVersion, l = l(n._source), t.mutableSourceEagerHydrationData == null ? t.mutableSourceEagerHydrationData = [n, l] : t.mutableSourceEagerHydrationData.push(
       n,
@@ -5606,18 +5606,18 @@ Error generating stack: ` + i.message + `
     );
     return new Ci(t);
   }, Nt.render = function(e, t, n) {
-    if (!Ei(t)) throw Error(c(200));
+    if (!Ei(t)) throw Error(u(200));
     return zi(null, e, t, !1, n);
   }, Nt.unmountComponentAtNode = function(e) {
-    if (!Ei(e)) throw Error(c(40));
+    if (!Ei(e)) throw Error(u(40));
     return e._reactRootContainer ? (nr(function() {
       zi(null, null, e, !1, function() {
         e._reactRootContainer = null, e[sn] = null;
       });
     }), !0) : !1;
   }, Nt.unstable_batchedUpdates = aa, Nt.unstable_renderSubtreeIntoContainer = function(e, t, n, r) {
-    if (!Ei(n)) throw Error(c(200));
-    if (e == null || e._reactInternals === void 0) throw Error(c(38));
+    if (!Ei(n)) throw Error(u(200));
+    if (e == null || e._reactInternals === void 0) throw Error(u(38));
     return zi(e, t, n, !1, r);
   }, Nt.version = "18.3.1-next-f1338f8080-20240426", Nt;
 }
@@ -5649,7 +5649,7 @@ var Xf = Zf();
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
-const Yf = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase(), Oc = (...s) => s.filter((f, c, _) => !!f && f.trim() !== "" && _.indexOf(f) === c).join(" ").trim();
+const Yf = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase(), Oc = (...s) => s.filter((f, u, _) => !!f && f.trim() !== "" && _.indexOf(f) === u).join(" ").trim();
 /**
  * @license lucide-react v0.468.0 - ISC
  *
@@ -5677,7 +5677,7 @@ const qf = k.forwardRef(
   ({
     color: s = "currentColor",
     size: f = 24,
-    strokeWidth: c = 2,
+    strokeWidth: u = 2,
     absoluteStrokeWidth: _,
     className: j = "",
     children: g,
@@ -5691,7 +5691,7 @@ const qf = k.forwardRef(
       width: f,
       height: f,
       stroke: s,
-      strokeWidth: _ ? Number(c) * 24 / Number(f) : c,
+      strokeWidth: _ ? Number(u) * 24 / Number(f) : u,
       className: Oc("lucide", j),
       ...G
     },
@@ -5708,7 +5708,7 @@ const qf = k.forwardRef(
  * See the LICENSE file in the root directory of this source tree.
  */
 const Ee = (s, f) => {
-  const c = k.forwardRef(
+  const u = k.forwardRef(
     ({ className: _, ...j }, g) => k.createElement(qf, {
       ref: g,
       iconNode: f,
@@ -5716,7 +5716,7 @@ const Ee = (s, f) => {
       ...j
     })
   );
-  return c.displayName = `${s}`, c;
+  return u.displayName = `${s}`, u;
 };
 /**
  * @license lucide-react v0.468.0 - ISC
@@ -6146,25 +6146,37 @@ function hl() {
   return xl !== null;
 }
 async function vl(s, f) {
-  const c = xl == null ? void 0 : xl();
-  return c ? c.fetchWithAuth(`/api/life_dvr${s}`, f) : fetch(`api${s}`, {
+  const u = xl == null ? void 0 : xl();
+  return u ? u.fetchWithAuth(`/api/life_dvr${s}`, f) : fetch(`api${s}`, {
     credentials: "same-origin",
     ...f
   });
 }
 async function ln(s, f) {
-  const c = await vl(s, {
+  const u = await vl(s, {
     ...f,
     headers: {
       "Content-Type": "application/json",
       ...(f == null ? void 0 : f.headers) ?? {}
     }
   });
-  if (c.status === 401)
+  if (u.status === 401)
     throw new Error("UNAUTHORIZED");
-  const _ = await c.text(), j = _ ? JSON.parse(_) : {};
-  if (!c.ok)
-    throw new Error(j.error || `HTTP ${c.status}`);
+  const _ = await u.text();
+  let j = {};
+  if (_)
+    try {
+      j = JSON.parse(_);
+    } catch {
+      const g = _.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+      throw new Error(
+        u.ok ? `Risposta non valida dal server (${g || "non JSON"})` : `HTTP ${u.status}${g ? `: ${g}` : ""}`
+      );
+    }
+  if (!u.ok) {
+    const g = typeof j.error == "string" && j.error ? j.error : `HTTP ${u.status}`;
+    throw new Error(g);
+  }
   return j;
 }
 async function Pi(s, f) {
@@ -6194,12 +6206,12 @@ const nt = {
     method: "PUT",
     body: JSON.stringify(s)
   }),
-  async negotiateWebRTC(s, f, c) {
+  async negotiateWebRTC(s, f, u) {
     const _ = await vl(`/live/${s}/webrtc`, {
       method: "POST",
       headers: { "Content-Type": "application/sdp" },
       body: f,
-      signal: c
+      signal: u
     });
     if (_.status === 401)
       throw new Error("UNAUTHORIZED");
@@ -6211,18 +6223,18 @@ const nt = {
   resolveLiveStreamUrl: (s, f) => hl() ? Pi(`/api/life_dvr/live/${s}/stream.mp4`, f) : Promise.resolve(`api/live/${s}/stream.mp4`),
   fetchLiveStream: (s, f) => vl(`/live/${s}/stream.mp4`, { signal: f }),
   resolveLiveSnapshotUrl: (s, f) => hl() ? Pi(`/api/life_dvr/live/${s}/snapshot`, f) : Promise.resolve(`api/live/${s}/snapshot?t=${Date.now()}`),
-  fetchPlaybackStream: (s, f, c, _, j) => hl() ? vl(`/playback/stream/${s}/${f}/${c}/${_}`, { signal: j }) : vl(
-    `/playback/stream?channel=${s}&start=${f}&stop=${c}&seek=${_}`,
+  fetchPlaybackStream: (s, f, u, _, j) => hl() ? vl(`/playback/stream/${s}/${f}/${u}/${_}`, { signal: j }) : vl(
+    `/playback/stream?channel=${s}&start=${f}&stop=${u}&seek=${_}`,
     { signal: j }
   ),
-  resolvePlaybackStreamUrl: (s, f, c, _, j) => hl() ? Pi(
-    `/api/life_dvr/playback/stream/${s}/${f}/${c}/${_}`,
+  resolvePlaybackStreamUrl: (s, f, u, _, j) => hl() ? Pi(
+    `/api/life_dvr/playback/stream/${s}/${f}/${u}/${_}`,
     j
   ) : Promise.resolve(
-    `api/playback/stream?channel=${s}&start=${f}&stop=${c}&seek=${_}`
+    `api/playback/stream?channel=${s}&start=${f}&stop=${u}&seek=${_}`
   ),
-  resolvePlaybackDownloadUrl: (s, f, c, _) => hl() ? Pi(`/api/life_dvr/playback/download/${s}/${f}/${c}`, _) : Promise.resolve(
-    `api/playback/download?channel=${s}&start=${f}&stop=${c}`
+  resolvePlaybackDownloadUrl: (s, f, u, _) => hl() ? Pi(`/api/life_dvr/playback/download/${s}/${f}/${u}`, _) : Promise.resolve(
+    `api/playback/download?channel=${s}&start=${f}&stop=${u}`
   )
 };
 function Fn(s) {
@@ -6235,7 +6247,7 @@ function Sc(s) {
   return s <= 0 ? "0 MB" : `${(s / (1024 * 1024)).toFixed(1)} MB`;
 }
 function hp({ onSuccess: s }) {
-  const [f, c] = k.useState("admin"), [_, j] = k.useState(""), [g, ne] = k.useState(""), [G, T] = k.useState(!1), B = async (K) => {
+  const [f, u] = k.useState("admin"), [_, j] = k.useState(""), [g, ne] = k.useState(""), [G, T] = k.useState(!1), B = async (K) => {
     K.preventDefault(), ne(""), T(!0);
     try {
       const O = await nt.login(f.trim(), _);
@@ -6262,7 +6274,7 @@ function hp({ onSuccess: s }) {
           id: "username",
           className: "input",
           value: f,
-          onChange: (K) => c(K.target.value),
+          onChange: (K) => u(K.target.value),
           autoComplete: "username",
           required: !0
         }
@@ -6295,29 +6307,29 @@ function gp() {
 }
 function vp(s) {
   const f = new DataView(s.buffer, s.byteOffset, s.byteLength);
-  let c = 0;
-  for (; c + 8 <= s.byteLength; ) {
-    const _ = f.getUint32(c, !1);
+  let u = 0;
+  for (; u + 8 <= s.byteLength; ) {
+    const _ = f.getUint32(u, !1);
     if (_ < 8)
       return [new Uint8Array(s), new Uint8Array(0)];
-    if (c + _ > s.byteLength)
+    if (u + _ > s.byteLength)
       break;
-    c += _;
+    u += _;
   }
-  return c === 0 ? [null, new Uint8Array(s)] : [new Uint8Array(s.subarray(0, c)), new Uint8Array(s.subarray(c))];
+  return u === 0 ? [null, new Uint8Array(s)] : [new Uint8Array(s.subarray(0, u)), new Uint8Array(s.subarray(u))];
 }
 function xp(s, f) {
   if (s.byteLength === 0) return new Uint8Array(f);
   if (f.byteLength === 0) return new Uint8Array(s);
-  const c = new Uint8Array(s.byteLength + f.byteLength);
-  return c.set(s, 0), c.set(f, s.byteLength), c;
+  const u = new Uint8Array(s.byteLength + f.byteLength);
+  return u.set(s, 0), u.set(f, s.byteLength), u;
 }
 function or(s) {
   return s.updating ? new Promise((f) => {
-    const c = () => {
-      s.removeEventListener("updateend", c), s.removeEventListener("error", c), f();
+    const u = () => {
+      s.removeEventListener("updateend", u), s.removeEventListener("error", u), f();
     };
-    s.addEventListener("updateend", c), s.addEventListener("error", c);
+    s.addEventListener("updateend", u), s.addEventListener("error", u);
   }) : Promise.resolve();
 }
 async function Nc(s, f) {
@@ -6336,7 +6348,7 @@ async function Nc(s, f) {
 async function Vc({
   video: s,
   signal: f,
-  isLive: c,
+  isLive: u,
   fetchResponse: _,
   onUnsupported: j,
   onAutoMuted: g,
@@ -6395,7 +6407,7 @@ async function Vc({
   try {
     for (; !f.aborted; ) {
       const P = s.paused ? 35 : 25;
-      for (; !c && !f.aborted && me.readyState === "open" && Z.buffered.length > 0 && Z.buffered.end(Z.buffered.length - 1) - s.currentTime > P; )
+      for (; !u && !f.aborted && me.readyState === "open" && Z.buffered.length > 0 && Z.buffered.end(Z.buffered.length - 1) - s.currentTime > P; )
         await new Promise((V) => window.setTimeout(V, 250));
       if (f.aborted || me.readyState !== "open") break;
       const { done: H, value: q } = await K.read();
@@ -6405,7 +6417,7 @@ async function Vc({
       const [z, Se] = vp(ve);
       if (ve = Se, !z || z.byteLength === 0) continue;
       if (me.readyState !== "open" || (await or(Z), f.aborted || me.readyState !== "open")) break;
-      const ze = c ? 2 : 12, ke = c ? 5 : 25;
+      const ze = u ? 2 : 12, ke = u ? 5 : 25;
       if (be % 20 === 0 && Z.buffered.length > 0 && !Z.updating) {
         const V = Z.buffered.start(0);
         s.currentTime - V > ke && (Z.remove(0, s.currentTime - ze), await or(Z));
@@ -6420,7 +6432,7 @@ async function Vc({
         } else
           throw V;
       }
-      if (be++, G == null || G(), ne == null || ne(), c) {
+      if (be++, G == null || G(), ne == null || ne(), u) {
         if (s.paused && Z.buffered.length > 0 && Nc(s, g), Z.buffered.length > 0) {
           const V = Z.buffered.end(Z.buffered.length - 1), ee = Z.buffered.start(0);
           V - s.currentTime > 1.2 && (s.currentTime = Math.max(ee, V - 0.15));
@@ -6445,22 +6457,22 @@ async function Vc({
   return O;
 }
 const Pt = 1, Wc = 4, jc = 0.5;
-function Da(s, f, c) {
-  return Math.max(f, Math.min(c, s));
+function Da(s, f, u) {
+  return Math.max(f, Math.min(u, s));
 }
-function Na(s, f, c) {
+function Na(s, f, u) {
   if (f <= 1 || !s) return { x: 0, y: 0 };
   const _ = s.clientWidth, j = s.clientHeight, g = Math.max(0, _ * (f - 1) / 2), ne = Math.max(0, j * (f - 1) / 2);
   return {
-    x: Da(c.x, -g, g),
-    y: Da(c.y, -ne, ne)
+    x: Da(u.x, -g, g),
+    y: Da(u.y, -ne, ne)
   };
 }
 function Cc(s, f) {
   return Math.hypot(s.clientX - f.clientX, s.clientY - f.clientY);
 }
 function Bc(s) {
-  const f = k.useRef(null), [c, _] = k.useState(Pt), [j, g] = k.useState({ x: 0, y: 0 }), [ne, G] = k.useState(!1), T = k.useRef(Pt), B = k.useRef({ active: !1, pointerId: -1, startX: 0, startY: 0, origPanX: 0, origPanY: 0, moved: !1 }), K = k.useRef({ active: !1, startDist: 0, startZoom: Pt }), O = k.useRef(!1), N = k.useCallback((I) => {
+  const f = k.useRef(null), [u, _] = k.useState(Pt), [j, g] = k.useState({ x: 0, y: 0 }), [ne, G] = k.useState(!1), T = k.useRef(Pt), B = k.useRef({ active: !1, pointerId: -1, startX: 0, startY: 0, origPanX: 0, origPanY: 0, moved: !1 }), K = k.useRef({ active: !1, startDist: 0, startZoom: Pt }), O = k.useRef(!1), N = k.useCallback((I) => {
     const P = Math.round(Da(I, Pt, Wc) * 100) / 100;
     T.current = P, _(P), g((H) => Na(f.current, P, H));
   }, []), de = k.useCallback(() => {
@@ -6552,14 +6564,14 @@ function Bc(s) {
     B.current.active && B.current.pointerId === I.pointerId && (B.current.active = !1, G(!1)), O.current && window.setTimeout(() => {
       O.current = !1;
     }, 60);
-  }, []), ve = k.useCallback(() => O.current ? (O.current = !1, !0) : !1, []), be = c > Pt ? {
-    transform: `translate3d(${j.x.toFixed(1)}px, ${j.y.toFixed(1)}px, 0) scale(${c})`,
+  }, []), ve = k.useCallback(() => O.current ? (O.current = !1, !0) : !1, []), be = u > Pt ? {
+    transform: `translate3d(${j.x.toFixed(1)}px, ${j.y.toFixed(1)}px, 0) scale(${u})`,
     transformOrigin: "center center"
   } : void 0;
   return {
     viewportRef: f,
-    zoom: c,
-    isZoomed: c > Pt,
+    zoom: u,
+    isZoomed: u > Pt,
     dragging: ne,
     videoStyle: be,
     zoomIn: je,
@@ -6575,7 +6587,7 @@ function Bc(s) {
     }
   };
 }
-function Qc({ zoom: s, onZoomIn: f, onZoomOut: c, onReset: _, compact: j = !1 }) {
+function Qc({ zoom: s, onZoomIn: f, onZoomOut: u, onReset: _, compact: j = !1 }) {
   const g = s > Pt;
   return /* @__PURE__ */ o.jsxs(
     "div",
@@ -6590,7 +6602,7 @@ function Qc({ zoom: s, onZoomIn: f, onZoomOut: c, onReset: _, compact: j = !1 })
             {
               type: "button",
               className: "zoom-btn",
-              onClick: c,
+              onClick: u,
               disabled: s <= Pt,
               title: "Riduci zoom",
               "aria-label": "Riduci zoom",
@@ -6636,13 +6648,13 @@ function kp() {
   return typeof window > "u" || yp(window.location.hostname) ? "webrtc" : "fmp4";
 }
 function Ec(s, f) {
-  const c = document.createElement("a");
-  c.href = s, c.download = f, document.body.appendChild(c), c.click(), c.remove();
+  const u = document.createElement("a");
+  u.href = s, u.download = f, document.body.appendChild(u), u.click(), u.remove();
 }
 function wp({
   channel: s,
   encoding: f,
-  selected: c = !1,
+  selected: u = !1,
   featured: _ = !1,
   focusTitle: j,
   globalRetryTick: g = 0,
@@ -6659,12 +6671,12 @@ function wp({
     let ee = null, ye = null, fe = null, R = null, F = !1;
     const $ = () => {
       ye !== null && (window.clearTimeout(ye), ye = null), fe !== null && (window.clearTimeout(fe), fe = null);
-    }, u = () => {
+    }, c = () => {
       $(), R == null || R(), R = null;
       const L = O.current;
       L && (L.pause(), L.srcObject = null, L.hasAttribute("src") && (L.removeAttribute("src"), L.load())), ee && (ee.onconnectionstatechange = null, ee.ontrack = null, ee.close(), ee = null);
     }, w = () => {
-      F || (u(), je("fmp4"));
+      F || (c(), je("fmp4"));
     };
     async function U() {
       var L;
@@ -6694,7 +6706,7 @@ function wp({
             return;
           }
           se === "disconnected" && ye === null && (ye = window.setTimeout(() => {
-            ye = null, !(F || !ee) && ee.connectionState !== "connected" && (u(), A("error"), Z("WebRTC disconnesso"));
+            ye = null, !(F || !ee) && ee.connectionState !== "connected" && (c(), A("error"), Z("WebRTC disconnesso"));
           }, 2500));
         };
         const X = await ee.createOffer();
@@ -6705,7 +6717,7 @@ function wp({
       } catch (X) {
         if (F || V.signal.aborted) return;
         if (X instanceof Error && X.message === "UNAUTHORIZED") {
-          u(), A("error"), Z("Sessione scaduta");
+          c(), A("error"), Z("Sessione scaduta");
           return;
         }
         w();
@@ -6733,8 +6745,8 @@ function wp({
           A("error"), Z(X instanceof Error ? X.message : "Errore stream MP4");
         }
     }
-    return window.addEventListener("pagehide", u), de === "webrtc" ? U() : S(), () => {
-      F = !0, V.abort(), window.removeEventListener("pagehide", u), u();
+    return window.addEventListener("pagehide", c), de === "webrtc" ? U() : S(), () => {
+      F = !0, V.abort(), window.removeEventListener("pagehide", c), c();
     };
   }, [s.userChannel, de, be, g]);
   const q = () => {
@@ -6775,7 +6787,7 @@ function wp({
     "div",
     {
       ref: K,
-      className: `cam-tile ${c ? "selected" : ""} ${_ ? "featured" : ""}`,
+      className: `cam-tile ${u ? "selected" : ""} ${_ ? "featured" : ""}`,
       onClick: () => {
         N.consumeDragClick() || ne == null || ne();
       },
@@ -6911,11 +6923,11 @@ function wp({
   );
 }
 function bp(s, f) {
-  return s.iceGatheringState === "complete" ? Promise.resolve() : new Promise((c) => {
+  return s.iceGatheringState === "complete" ? Promise.resolve() : new Promise((u) => {
     const _ = window.setTimeout(() => {
-      s.removeEventListener("icegatheringstatechange", j), c();
+      s.removeEventListener("icegatheringstatechange", j), u();
     }, f), j = () => {
-      s.iceGatheringState === "complete" && (window.clearTimeout(_), s.removeEventListener("icegatheringstatechange", j), c());
+      s.iceGatheringState === "complete" && (window.clearTimeout(_), s.removeEventListener("icegatheringstatechange", j), u());
     };
     s.addEventListener("icegatheringstatechange", j);
   });
@@ -6932,14 +6944,14 @@ function Np() {
 function jp({
   channels: s,
   channelSettings: f,
-  status: c,
+  status: u,
   diskOverwrite: _,
   initialFocusChannel: j,
   onClearInitialFocus: g,
   onOpenPlayback: ne
 }) {
-  var u, w, U;
-  const [G, T] = k.useState(Np), [B, K] = k.useState(((u = s[0]) == null ? void 0 : u.userChannel) ?? 1), [O, N] = k.useState(((w = s[0]) == null ? void 0 : w.userChannel) ?? 1), [de, je] = k.useState(0), [ie, A] = k.useState(0), [me, Z] = k.useState({}), Ne = k.useRef(null);
+  var c, w, U;
+  const [G, T] = k.useState(Np), [B, K] = k.useState(((c = s[0]) == null ? void 0 : c.userChannel) ?? 1), [O, N] = k.useState(((w = s[0]) == null ? void 0 : w.userChannel) ?? 1), [de, je] = k.useState(0), [ie, A] = k.useState(0), [me, Z] = k.useState({}), Ne = k.useRef(null);
   k.useEffect(() => {
     try {
       window.localStorage.setItem(Gc, G);
@@ -7170,12 +7182,12 @@ function jp({
         ] })
       ] }),
       /* @__PURE__ */ o.jsxs("div", { className: "footer-right", children: [
-        c != null && c.diskTotalMb ? /* @__PURE__ */ o.jsxs("span", { className: "hide-md", children: [
+        u != null && u.diskTotalMb ? /* @__PURE__ */ o.jsxs("span", { className: "hide-md", children: [
           "Disco",
           " ",
           /* @__PURE__ */ o.jsxs("span", { className: "mono", style: { color: "var(--text-dim)" }, children: [
-            c.diskModel ? `${c.diskModel.split(" ")[0]} ` : "",
-            (c.diskTotalMb / 1024).toFixed(1),
+            u.diskModel ? `${u.diskModel.split(" ")[0]} ` : "",
+            (u.diskTotalMb / 1024).toFixed(1),
             " GB"
           ] }),
           _ !== void 0 ? ` · ${_ ? "Sovrascrittura attiva" : "Sovrascrittura off"}` : ""
@@ -7213,12 +7225,12 @@ function ja(s) {
     hour12: !1
   });
 }
-function An(s, f, c) {
-  return Math.max(f, Math.min(c, s));
+function An(s, f, u) {
+  return Math.max(f, Math.min(u, s));
 }
 const Ep = k.memo(function({
   date: f,
-  files: c,
+  files: u,
   activeClip: _,
   currentDvrTs: j,
   clipRange: g,
@@ -7229,7 +7241,7 @@ const Ep = k.memo(function({
   onSeekTimestamp: K
 }) {
   const O = k.useMemo(() => {
-    const [u, w, U] = f.split("-").map(Number), S = Date.UTC(u, w - 1, U, 0, 0, 0) / 1e3;
+    const [c, w, U] = f.split("-").map(Number), S = Date.UTC(c, w - 1, U, 0, 0, 0) / 1e3;
     return { start: S, end: S + 86400 };
   }, [f]), [N, de] = k.useState(86400), [je, ie] = k.useState(O.start), [A, me] = k.useState(null), [Z, Ne] = k.useState(0), [ve, be] = k.useState(800);
   k.useEffect(() => {
@@ -7237,23 +7249,23 @@ const Ep = k.memo(function({
   }, [O.start]);
   const I = k.useRef(null);
   k.useEffect(() => {
-    const u = I.current;
-    if (!u || typeof ResizeObserver > "u") return;
+    const c = I.current;
+    if (!c || typeof ResizeObserver > "u") return;
     const w = new ResizeObserver((U) => {
       for (const S of U)
         S.contentRect.width > 0 && be(S.contentRect.width);
     });
-    return w.observe(u), () => w.disconnect();
+    return w.observe(c), () => w.disconnect();
   }, []);
-  const P = k.useRef({ active: !1, startX: 0, origViewStart: 0, moved: !1 }), H = An(je, O.start, O.end - N), q = H + N, z = (u, w) => {
-    const U = An(u, 300, 86400), S = j >= O.start && j <= O.end ? j : H + N / 2, L = An(S - U / 2, O.start, O.end - U);
+  const P = k.useRef({ active: !1, startX: 0, origViewStart: 0, moved: !1 }), H = An(je, O.start, O.end - N), q = H + N, z = (c, w) => {
+    const U = An(c, 300, 86400), S = j >= O.start && j <= O.end ? j : H + N / 2, L = An(S - U / 2, O.start, O.end - U);
     de(U), ie(L);
   }, Se = () => {
     j >= O.start && j <= O.end && ie(An(j - N / 2, O.start, O.end - N));
   }, ze = k.useMemo(() => {
-    const u = ve < 520;
-    let w = u ? 14400 : 7200;
-    N <= 600 ? w = u ? 120 : 60 : N <= 1800 ? w = u ? 600 : 300 : N <= 7200 ? w = u ? 1800 : 900 : N <= 21600 && (w = u ? 3600 : 1800);
+    const c = ve < 520;
+    let w = c ? 14400 : 7200;
+    N <= 600 ? w = c ? 120 : 60 : N <= 1800 ? w = c ? 600 : 300 : N <= 7200 ? w = c ? 1800 : 900 : N <= 21600 && (w = c ? 3600 : 1800);
     const U = Math.ceil(H / w) * w, S = [];
     for (let L = U; L <= q; L += w) {
       const X = (L - H) / N * 100;
@@ -7264,58 +7276,58 @@ const Ep = k.memo(function({
       });
     }
     return S;
-  }, [H, q, N, ve]), ke = (u) => {
+  }, [H, q, N, ve]), ke = (c) => {
     const w = I.current;
     if (!w) return null;
     const U = w.getBoundingClientRect();
     if (U.width <= 0) return null;
-    const S = An((u - U.left) / U.width, 0, 1);
+    const S = An((c - U.left) / U.width, 0, 1);
     return { ts: Math.floor(H + S * N), pct: S * 100, width: U.width };
-  }, V = (u) => {
-    u.target.closest(".tl-range-pill") || (u.currentTarget.setPointerCapture(u.pointerId), P.current = {
+  }, V = (c) => {
+    c.target.closest(".tl-range-pill") || (c.currentTarget.setPointerCapture(c.pointerId), P.current = {
       active: !0,
-      startX: u.clientX,
+      startX: c.clientX,
       origViewStart: H,
       moved: !1
     });
-  }, ee = (u) => {
-    const w = ke(u.clientX);
+  }, ee = (c) => {
+    const w = ke(c.clientX);
     if (w && (me(w.ts), Ne(w.pct)), !P.current.active || !I.current) return;
-    const U = u.clientX - P.current.startX;
+    const U = c.clientX - P.current.startX;
     if (Math.abs(U) > 4 && (P.current.moved = !0), P.current.moved && N < 86400) {
       const S = I.current.getBoundingClientRect().width || 1, L = -U / S * N;
       ie(An(P.current.origViewStart + L, O.start, O.end - N));
     }
-  }, ye = (u) => {
-    u.currentTarget.hasPointerCapture(u.pointerId) && u.currentTarget.releasePointerCapture(u.pointerId);
+  }, ye = (c) => {
+    c.currentTarget.hasPointerCapture(c.pointerId) && c.currentTarget.releasePointerCapture(c.pointerId);
     const w = P.current.moved;
     if (P.current.active = !1, !w) {
-      const U = ke(u.clientX);
+      const U = ke(c.clientX);
       U && K(U.ts);
     }
-  }, fe = k.useMemo(() => A === null ? !1 : c.some((u) => A >= u.startTime && A <= u.stopTime), [c, A]), R = k.useMemo(() => c.some((u) => u.type !== 1), [c]), F = j >= H && j <= q ? (j - H) / N * 100 : null, $ = k.useMemo(() => {
+  }, fe = k.useMemo(() => A === null ? !1 : u.some((c) => A >= c.startTime && A <= c.stopTime), [u, A]), R = k.useMemo(() => u.some((c) => c.type !== 1), [u]), F = j >= H && j <= q ? (j - H) / N * 100 : null, $ = k.useMemo(() => {
     if (!g || g.stop <= g.start || g.stop < H || g.start > q) return null;
-    const u = Math.max(0, (g.start - H) / N * 100), w = Math.min(100, (g.stop - H) / N * 100), U = Math.max(0.5, w - u);
+    const c = Math.max(0, (g.start - H) / N * 100), w = Math.min(100, (g.stop - H) / N * 100), U = Math.max(0.5, w - c);
     return {
-      left: u,
+      left: c,
       width: U,
-      center: An(u + U / 2, 14, 86)
+      center: An(c + U / 2, 14, 86)
     };
   }, [g, H, q, N]);
   return /* @__PURE__ */ o.jsxs("div", { className: "card timeline-card", children: [
     /* @__PURE__ */ o.jsxs("div", { className: "tl-head", children: [
       /* @__PURE__ */ o.jsxs("div", { className: "tl-head-left", children: [
         /* @__PURE__ */ o.jsx("span", { style: { fontSize: 12, fontWeight: 600 }, children: "Timeline 24h" }),
-        /* @__PURE__ */ o.jsx("div", { className: "seg-group mono", style: { padding: 2 }, children: Cp.map((u) => /* @__PURE__ */ o.jsx(
+        /* @__PURE__ */ o.jsx("div", { className: "seg-group mono", style: { padding: 2 }, children: Cp.map((c) => /* @__PURE__ */ o.jsx(
           "button",
           {
             type: "button",
-            className: `seg-item ${N === u.span ? "active" : ""}`,
+            className: `seg-item ${N === c.span ? "active" : ""}`,
             style: { padding: "3px 8px", fontSize: 11 },
-            onClick: () => z(u.span),
-            children: u.label
+            onClick: () => z(c.span),
+            children: c.label
           },
-          u.label
+          c.label
         )) }),
         /* @__PURE__ */ o.jsx(
           "button",
@@ -7415,17 +7427,17 @@ const Ep = k.memo(function({
           P.current.active || me(null);
         },
         children: [
-          /* @__PURE__ */ o.jsx("div", { className: "tl-segs", children: c.map((u) => {
-            if (u.stopTime < H || u.startTime > q) return null;
-            const w = Math.max(0, (u.startTime - H) / N * 100), U = Math.min(100, (u.stopTime - H) / N * 100), S = Math.max(0.35, U - w), L = (_ == null ? void 0 : _.fileName) === u.fileName;
+          /* @__PURE__ */ o.jsx("div", { className: "tl-segs", children: u.map((c) => {
+            if (c.stopTime < H || c.startTime > q) return null;
+            const w = Math.max(0, (c.startTime - H) / N * 100), U = Math.min(100, (c.stopTime - H) / N * 100), S = Math.max(0.35, U - w), L = (_ == null ? void 0 : _.fileName) === c.fileName;
             return /* @__PURE__ */ o.jsx(
               "div",
               {
                 className: `tl-seg ${L ? "active" : ""}`,
                 style: { left: `${w}%`, width: `${S}%` },
-                children: u.type !== 1 && /* @__PURE__ */ o.jsx("div", { className: "tl-motion", style: { left: 0, width: "100%" } })
+                children: c.type !== 1 && /* @__PURE__ */ o.jsx("div", { className: "tl-motion", style: { left: 0, width: "100%" } })
               },
-              u.fileName
+              c.fileName
             );
           }) }),
           $ && g && /* @__PURE__ */ o.jsxs(o.Fragment, { children: [
@@ -7483,30 +7495,30 @@ const Ep = k.memo(function({
             )
           ] }),
           F !== null && /* @__PURE__ */ o.jsx("div", { className: "tl-cursor", style: { left: `${F}%` } }),
-          /* @__PURE__ */ o.jsx("div", { className: "tl-ticks", children: ze.map((u) => /* @__PURE__ */ o.jsx("div", { className: "tl-tick mono", style: { left: `${u.pct}%` }, children: u.label }, u.ts)) })
+          /* @__PURE__ */ o.jsx("div", { className: "tl-ticks", children: ze.map((c) => /* @__PURE__ */ o.jsx("div", { className: "tl-tick mono", style: { left: `${c.pct}%` }, children: c.label }, c.ts)) })
         ]
       }
     )
   ] });
 }), Zc = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"], zp = [0.5, 1, 2, 4];
 function Ca() {
-  const s = /* @__PURE__ */ new Date(), f = s.getFullYear(), c = String(s.getMonth() + 1).padStart(2, "0"), _ = String(s.getDate()).padStart(2, "0");
-  return `${f}-${c}-${_}`;
+  const s = /* @__PURE__ */ new Date(), f = s.getFullYear(), u = String(s.getMonth() + 1).padStart(2, "0"), _ = String(s.getDate()).padStart(2, "0");
+  return `${f}-${u}-${_}`;
 }
 function zc(s) {
-  const [, f, c] = s.split("-").map(Number);
-  return `${c} ${Zc[(f - 1) % 12] ?? String(f).padStart(2, "0")}`;
+  const [, f, u] = s.split("-").map(Number);
+  return `${u} ${Zc[(f - 1) % 12] ?? String(f).padStart(2, "0")}`;
 }
 function gl(s) {
-  const f = Math.max(0, Math.floor(s)), c = Math.floor(f / 3600), _ = Math.floor(f % 3600 / 60), j = f % 60;
-  return c > 0 ? `${c}h ${String(_).padStart(2, "0")}m` : `${String(_).padStart(2, "0")}:${String(j).padStart(2, "0")}`;
+  const f = Math.max(0, Math.floor(s)), u = Math.floor(f / 3600), _ = Math.floor(f % 3600 / 60), j = f % 60;
+  return u > 0 ? `${u}h ${String(_).padStart(2, "0")}m` : `${String(_).padStart(2, "0")}:${String(j).padStart(2, "0")}`;
 }
 function Mp({ channels: s, initialChannel: f }) {
   var Sl, Nl;
-  const [c, _] = k.useState(f ?? ((Sl = s[0]) == null ? void 0 : Sl.userChannel) ?? 1), [j, g] = k.useState(Ca), [ne, G] = k.useState(() => {
+  const [u, _] = k.useState(f ?? ((Sl = s[0]) == null ? void 0 : Sl.userChannel) ?? 1), [j, g] = k.useState(Ca), [ne, G] = k.useState(() => {
     const [m, W] = Ca().split("-").map(Number);
     return { year: m, monthIdx: W - 1 };
-  }), [T, B] = k.useState(null), [K, O] = k.useState(!1), [N, de] = k.useState([]), [je, ie] = k.useState(!1), [A, me] = k.useState(""), [Z, Ne] = k.useState(!0), [ve, be] = k.useState("all"), [I, P] = k.useState(() => /* @__PURE__ */ new Set()), [H, q] = k.useState(null), [z, Se] = k.useState(null), [ze, ke] = k.useState(0), [V, ee] = k.useState(0), [ye, fe] = k.useState(0), [R, F] = k.useState(0), [$, u] = k.useState(!1), [w, U] = k.useState(!0), [S, L] = k.useState(1), [X, pe] = k.useState(!1), [ge, se] = k.useState(!1), [_e, Ze] = k.useState(""), [gn, Zt] = k.useState(null), [_t, Xt] = k.useState(""), Xe = k.useRef(null), on = k.useRef(null), vt = k.useRef(null), Rt = k.useRef(0), rt = k.useRef(!1), ut = k.useRef(!1), Ve = Bc(c), We = () => {
+  }), [T, B] = k.useState(null), [K, O] = k.useState(!1), [N, de] = k.useState([]), [je, ie] = k.useState(!1), [A, me] = k.useState(""), [Z, Ne] = k.useState(!0), [ve, be] = k.useState("all"), [I, P] = k.useState(() => /* @__PURE__ */ new Set()), [H, q] = k.useState(null), [z, Se] = k.useState(null), [ze, ke] = k.useState(0), [V, ee] = k.useState(0), [ye, fe] = k.useState(0), [R, F] = k.useState(0), [$, c] = k.useState(!1), [w, U] = k.useState(!0), [S, L] = k.useState(1), [X, pe] = k.useState(!1), [ge, se] = k.useState(!1), [_e, Ze] = k.useState(""), [gn, Zt] = k.useState(null), [_t, Xt] = k.useState(""), Xe = k.useRef(null), on = k.useRef(null), vt = k.useRef(null), Rt = k.useRef(0), rt = k.useRef(!1), ut = k.useRef(!1), Ve = Bc(u), We = () => {
     vt.current !== null && (window.clearTimeout(vt.current), vt.current = null), se(!1);
   }, Un = () => {
     vt.current === null && (vt.current = window.setTimeout(() => {
@@ -7521,7 +7533,7 @@ function Mp({ channels: s, initialChannel: f }) {
     const [m, W] = j.split("-").map(Number);
     m && W && G({ year: m, monthIdx: W - 1 });
   }, [j]);
-  const Hn = async (m = c, W = !1) => {
+  const Hn = async (m = u, W = !1) => {
     O(!0);
     try {
       const re = await nt.playbackDates(m, W);
@@ -7532,9 +7544,9 @@ function Mp({ channels: s, initialChannel: f }) {
     }
   };
   k.useEffect(() => {
-    B(null), Hn(c, !1);
-  }, [c]);
-  const Vn = async (m = c, W = j, re = !1) => {
+    B(null), Hn(u, !1);
+  }, [u]);
+  const Vn = async (m = u, W = j, re = !1) => {
     const ue = ++Rt.current;
     ie(!0), me("");
     try {
@@ -7542,7 +7554,7 @@ function Mp({ channels: s, initialChannel: f }) {
       if (ue !== Rt.current) return;
       if (de(De.files), P(/* @__PURE__ */ new Set()), De.files.length > 0 && re) {
         const Te = De.files[De.files.length - 1];
-        We(), pe(!1), Ze(""), F(0), Se(Te), ke(Te.startTime), ee((Kt) => Kt + 1), u(!1);
+        We(), pe(!1), Ze(""), F(0), Se(Te), ke(Te.startTime), ee((Kt) => Kt + 1), c(!1);
       }
     } catch (De) {
       if (ue !== Rt.current) return;
@@ -7552,8 +7564,8 @@ function Mp({ channels: s, initialChannel: f }) {
     }
   };
   k.useEffect(() => {
-    We(), pe(!1), Ze(""), Se(null), ke(0), fe(0), F(0), be("all"), q(null), Vn(c, j, !0);
-  }, [c, j]);
+    We(), pe(!1), Ze(""), Se(null), ke(0), fe(0), F(0), be("all"), q(null), Vn(u, j, !0);
+  }, [u, j]);
   const Dt = (T == null ? void 0 : T.maxDate) || Ca(), jt = T == null ? void 0 : T.minDate, ar = (m) => {
     if (m) {
       if (Dt && m > Dt) {
@@ -7571,7 +7583,7 @@ function Mp({ channels: s, initialChannel: f }) {
     return { start: ue, end: ue + 86400 };
   }, [j]), Je = (m, W) => {
     const re = Math.max(m.startTime, Math.min(m.stopTime - 2, Math.floor(W)));
-    We(), rt.current = !1, ut.current = !1, pe(!1), Ze(""), F(0), Se(m), ke(re), ee((ue) => ue + 1), fe(0), Zt(null), u(!1);
+    We(), rt.current = !1, ut.current = !1, pe(!1), Ze(""), F(0), Se(m), ke(re), ee((ue) => ue + 1), fe(0), Zt(null), c(!1);
   }, vn = (m) => {
     if (N.length === 0) return;
     const W = N.find((re) => m >= re.startTime && m <= re.stopTime) ?? N.reduce(
@@ -7596,12 +7608,12 @@ function Mp({ channels: s, initialChannel: f }) {
       video: m,
       signal: W.signal,
       isLive: !1,
-      fetchResponse: (Te) => nt.fetchPlaybackStream(c, z.startTime, z.stopTime, ze, Te),
+      fetchResponse: (Te) => nt.fetchPlaybackStream(u, z.startTime, z.stopTime, ze, Te),
       onUnsupported: () => {
-        nt.resolvePlaybackStreamUrl(c, z.startTime, z.stopTime, ze, W.signal).then((Te) => {
+        nt.resolvePlaybackStreamUrl(u, z.startTime, z.stopTime, ze, W.signal).then((Te) => {
           re || Xt(Te);
         }).catch((Te) => {
-          re || W.signal.aborted || (We(), u(!0), Ze(Te instanceof Error ? Te.message : "Errore avvio playback"));
+          re || W.signal.aborted || (We(), c(!0), Ze(Te instanceof Error ? Te.message : "Errore avvio playback"));
         });
       },
       onAutoMuted: () => U(!0),
@@ -7614,14 +7626,14 @@ function Mp({ channels: s, initialChannel: f }) {
     }).then((Te) => {
       re ? Te() : ue = Te;
     }).catch((Te) => {
-      re || W.signal.aborted || (We(), u(!0), Ze(Te instanceof Error ? Te.message : "Impossibile caricare questo punto dal DVR."));
+      re || W.signal.aborted || (We(), c(!0), Ze(Te instanceof Error ? Te.message : "Impossibile caricare questo punto dal DVR."));
     }), () => {
       re = !0, W.abort(), window.removeEventListener("pagehide", De), De();
     };
-  }, [c, z, ze, V]);
+  }, [u, z, ze, V]);
   const Ie = async (m, W) => {
     try {
-      const re = await nt.resolvePlaybackDownloadUrl(c, m, W), ue = document.createElement("a");
+      const re = await nt.resolvePlaybackDownloadUrl(u, m, W), ue = document.createElement("a");
       ue.href = re, ue.download = "", document.body.appendChild(ue), ue.click(), ue.remove();
     } catch (re) {
       me(re instanceof Error ? re.message : "Errore download clip");
@@ -7639,21 +7651,21 @@ function Mp({ channels: s, initialChannel: f }) {
     re && (re.drawImage(m, 0, 0, W.width, W.height), W.toBlob((ue) => {
       if (!ue) return;
       const De = URL.createObjectURL(ue), Te = document.createElement("a");
-      Te.href = De, Te.download = `pb_cam${c}_${j}_${Fn(v || Be).replace(/:/g, "")}.png`, document.body.appendChild(Te), Te.click(), Te.remove(), window.setTimeout(() => URL.revokeObjectURL(De), 4e3);
+      Te.href = De, Te.download = `pb_cam${u}_${j}_${Fn(v || Be).replace(/:/g, "")}.png`, document.body.appendChild(Te), Te.click(), Te.remove(), window.setTimeout(() => URL.revokeObjectURL(De), 4e3);
     }, "image/png"));
-  }, Ue = z ? N.findIndex((m) => m.fileName === z.fileName) : -1, yl = ((Nl = s.find((m) => m.userChannel === c)) == null ? void 0 : Nl.name) || `Camera ${c}`, kl = () => {
+  }, Ue = z ? N.findIndex((m) => m.fileName === z.fileName) : -1, yl = ((Nl = s.find((m) => m.userChannel === u)) == null ? void 0 : Nl.name) || `Camera ${u}`, kl = () => {
     if (ut.current) {
-      We(), u(!0), Ze("Playback interrotto prima della fine (sessione occupata da un altro utente o disconnessione DVR).");
+      We(), c(!0), Ze("Playback interrotto prima della fine (sessione occupata da un altro utente o disconnessione DVR).");
       return;
     }
     if (Ue >= 0 && Ue + 1 < N.length) {
       const m = N[Ue + 1];
       Je(m, m.startTime);
     } else
-      u(!0);
+      c(!0);
   }, sr = () => {
     const m = Xe.current;
-    m && (m.paused ? (m.play(), u(!1)) : (m.pause(), u(!0)));
+    m && (m.paused ? (m.play(), c(!1)) : (m.pause(), c(!0)));
   }, wl = () => {
     const m = Xe.current;
     m && (m.muted = !m.muted, U(m.muted));
@@ -7716,7 +7728,7 @@ function Mp({ channels: s, initialChannel: f }) {
         "button",
         {
           type: "button",
-          className: `seg-item ${m.userChannel === c ? "active" : ""}`,
+          className: `seg-item ${m.userChannel === u ? "active" : ""}`,
           onClick: () => _(m.userChannel),
           children: [
             "CH ",
@@ -7734,7 +7746,7 @@ function Mp({ channels: s, initialChannel: f }) {
           className: "btn",
           disabled: je || K,
           onClick: () => {
-            Hn(c, !0), Vn(c, j, !1);
+            Hn(u, !0), Vn(u, j, !1);
           },
           title: "Ricarica date e registrazioni dal DVR",
           children: [
@@ -7753,7 +7765,7 @@ function Mp({ channels: s, initialChannel: f }) {
               /* @__PURE__ */ o.jsx("span", { className: "dot accent" }),
               /* @__PURE__ */ o.jsxs("strong", { children: [
                 "CH ",
-                c,
+                u,
                 " · ",
                 yl
               ] }),
@@ -7847,10 +7859,10 @@ function Mp({ channels: s, initialChannel: f }) {
                       Xe.current && fe(Xe.current.currentTime), Bn(), We();
                     },
                     onPlaying: () => {
-                      pe(!0), We(), Ze(""), u(!1);
+                      pe(!0), We(), Ze(""), c(!1);
                     },
                     onPause: () => {
-                      We(), u(!0);
+                      We(), c(!0);
                     },
                     onWaiting: () => {
                       _e || Un();
@@ -7860,11 +7872,11 @@ function Mp({ channels: s, initialChannel: f }) {
                     },
                     onError: (m) => {
                       const W = m.currentTarget.error;
-                      (W == null ? void 0 : W.code) !== MediaError.MEDIA_ERR_ABORTED && (!_t && !m.currentTarget.src || (We(), u(!0), Ze("Impossibile caricare questo punto dal DVR.")));
+                      (W == null ? void 0 : W.code) !== MediaError.MEDIA_ERR_ABORTED && (!_t && !m.currentTarget.src || (We(), c(!0), Ze("Impossibile caricare questo punto dal DVR.")));
                     },
                     onEnded: kl
                   },
-                  `${c}-${z.fileName}-${ze}-${V}`
+                  `${u}-${z.fileName}-${ze}-${V}`
                 ),
                 /* @__PURE__ */ o.jsx("div", { className: "cam-grad-top" }),
                 !X && !_e && /* @__PURE__ */ o.jsx("div", { className: "video-overlay", style: { pointerEvents: "none" }, children: "Connessione stream playback dal DVR..." }),
@@ -8316,21 +8328,21 @@ function Pp(s) {
   if (!s) return null;
   const f = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(s.trim());
   if (!f) return null;
-  const c = Number(f[1]), _ = Number(f[2]) - 1, j = Number(f[3]), g = Number(f[4]), ne = Number(f[5]), G = Number(f[6] ?? "0"), T = new Date(c, _, j, g, ne, G);
+  const u = Number(f[1]), _ = Number(f[2]) - 1, j = Number(f[3]), g = Number(f[4]), ne = Number(f[5]), G = Number(f[6] ?? "0"), T = new Date(u, _, j, g, ne, G);
   return Number.isNaN(T.getTime()) ? null : T;
 }
 function _p(s) {
   const f = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/.exec((s ?? "").trim());
   if (f)
     return { date: f[1], time: f[2] };
-  const c = /* @__PURE__ */ new Date();
-  return { date: Ia(c), time: Aa(c) };
+  const u = /* @__PURE__ */ new Date();
+  return { date: Ia(u), time: Aa(u) };
 }
 function Rp(s) {
   const f = Math.abs(Math.round(s));
   if (f <= 3) return "Sincronizzato";
-  const c = s >= 0 ? "+" : "-", _ = Math.floor(f / 3600), j = Math.floor(f % 3600 / 60), g = f % 60;
-  return _ > 0 ? `Scostamento ${c}${_}h ${j}m` : j > 0 ? `Scostamento ${c}${j}m ${g}s` : `Scostamento ${c}${g}s`;
+  const u = s >= 0 ? "+" : "-", _ = Math.floor(f / 3600), j = Math.floor(f % 3600 / 60), g = f % 60;
+  return _ > 0 ? `Scostamento ${u}${_}h ${j}m` : j > 0 ? `Scostamento ${u}${j}m ${g}s` : `Scostamento ${u}${g}s`;
 }
 function Rc(s) {
   return s === "2" ? "PAL" : s === "1" ? "NTSC" : s || "-";
@@ -8358,15 +8370,15 @@ function Dp(s, f) {
 function Lp({
   status: s,
   initialSettings: f = null,
-  onSettingsLoaded: c,
+  onSettingsLoaded: u,
   onOpenLive: _,
   onOpenPlayback: j
 }) {
-  const [g, ne] = k.useState(f), [G, T] = k.useState(!f), [B, K] = k.useState(""), [O, N] = k.useState(""), [de, je] = k.useState(""), [ie, A] = k.useState({}), [me, Z] = k.useState(() => Date.now()), [Ne, ve] = k.useState(() => Date.now()), [be, I] = k.useState(""), [P, H] = k.useState(""), [q, z] = k.useState(!1), [Se, ze] = k.useState(!1), [ke, V] = k.useState("ntp1.inrim.it"), [ee, ye] = k.useState(86400), [fe, R] = k.useState(1), [F, $] = k.useState(0), [u, w] = k.useState(_c), [U, S] = k.useState(""), [L, X] = k.useState(""), [pe, ge] = k.useState("2"), [se, _e] = k.useState(!0), Ze = (v) => {
+  const [g, ne] = k.useState(f), [G, T] = k.useState(!f), [B, K] = k.useState(""), [O, N] = k.useState(""), [de, je] = k.useState(""), [ie, A] = k.useState({}), [me, Z] = k.useState(() => Date.now()), [Ne, ve] = k.useState(() => Date.now()), [be, I] = k.useState(""), [P, H] = k.useState(""), [q, z] = k.useState(!1), [Se, ze] = k.useState(!1), [ke, V] = k.useState("ntp1.inrim.it"), [ee, ye] = k.useState(86400), [fe, R] = k.useState(1), [F, $] = k.useState(0), [c, w] = k.useState(_c), [U, S] = k.useState(""), [L, X] = k.useState(""), [pe, ge] = k.useState("2"), [se, _e] = k.useState(!0), Ze = (v) => {
     const ce = _p(v.device.dvrTime);
     I(ce.date), H(ce.time), z(!1), ze(v.ntp.enable), V(v.ntp.server || ""), ye(v.ntp.interval || 86400), R(v.ntp.tzHour), $(v.ntp.tzMinute), w($c(v.dst)), S(v.device.dvrName || ""), X(v.device.dvrId || ""), ge(v.device.videoStandard || "2"), _e(v.device.diskOverwrite);
   }, gn = (v) => {
-    ne(v), ve(Date.now()), Ze(v), c == null || c(v);
+    ne(v), ve(Date.now()), Ze(v), u == null || u(v);
   }, Zt = async () => {
     T(!0), N("");
     try {
@@ -8402,7 +8414,7 @@ function Lp({
     if (!ce) return null;
     const Ie = Math.max(0, me - Ne);
     return new Date(ce.getTime() + Ie);
-  }, [g == null ? void 0 : g.device.dvrTime, s == null ? void 0 : s.dvrTime, me, Ne]), Xt = k.useMemo(() => new Date(me), [me]), Xe = k.useMemo(() => _t ? (_t.getTime() - Xt.getTime()) / 1e3 : null, [_t, Xt]), on = k.useMemo(() => g ? Se !== g.ntp.enable || ke.trim() !== (g.ntp.server || "") || ee !== (g.ntp.interval || 86400) || fe !== g.ntp.tzHour || F !== g.ntp.tzMinute : !1, [g, Se, ke, ee, fe, F]), vt = k.useMemo(() => g ? !Dp(u, $c(g.dst)) : !1, [g, u]), Rt = q || on || vt, rt = k.useMemo(() => g ? U.trim() !== (g.device.dvrName || "") || L.trim() !== (g.device.dvrId || "") || pe !== (g.device.videoStandard || "2") : !1, [g, U, L, pe]), ut = k.useMemo(() => g ? se !== g.device.diskOverwrite : !1, [g, se]), Ve = Rt || rt || ut, We = async (v, ce, Ie) => {
+  }, [g == null ? void 0 : g.device.dvrTime, s == null ? void 0 : s.dvrTime, me, Ne]), Xt = k.useMemo(() => new Date(me), [me]), Xe = k.useMemo(() => _t ? (_t.getTime() - Xt.getTime()) / 1e3 : null, [_t, Xt]), on = k.useMemo(() => g ? Se !== g.ntp.enable || ke.trim() !== (g.ntp.server || "") || ee !== (g.ntp.interval || 86400) || fe !== g.ntp.tzHour || F !== g.ntp.tzMinute : !1, [g, Se, ke, ee, fe, F]), vt = k.useMemo(() => g ? !Dp(c, $c(g.dst)) : !1, [g, c]), Rt = q || on || vt, rt = k.useMemo(() => g ? U.trim() !== (g.device.dvrName || "") || L.trim() !== (g.device.dvrId || "") || pe !== (g.device.videoStandard || "2") : !1, [g, U, L, pe]), ut = k.useMemo(() => g ? se !== g.device.diskOverwrite : !1, [g, se]), Ve = Rt || rt || ut, We = async (v, ce, Ie) => {
     K(v), N(""), je("");
     try {
       const Ye = await nt.updateSettings(ce);
@@ -8436,7 +8448,7 @@ function Lp({
       interval: Number(ee),
       tzHour: Number(fe),
       tzMinute: Number(F)
-    }), vt && (v.dst = { ...u }), !(!v.device && !v.ntp && !v.dst) && We("timeNtpDst", v, "Impostazioni orario, NTP e ora legale salvate sul DVR");
+    }), vt && (v.dst = { ...c }), !(!v.device && !v.ntp && !v.dst) && We("timeNtpDst", v, "Impostazioni orario, NTP e ora legale salvate sul DVR");
   }, Dt = () => {
     if (!be || !Lc(P)) {
       N("Inserisci una data e un orario 24h validi (HH:MM:SS)");
@@ -8533,7 +8545,7 @@ function Lp({
           /* @__PURE__ */ o.jsxs("span", { className: "clock-val", children: [
             Se ? `NTP (${ke})` : "Manuale",
             " · ",
-            u.enable ? `DST +${u.adjustMinutes}m` : "DST Off"
+            c.enable ? `DST +${c.adjustMinutes}m` : "DST Off"
           ] })
         ] })
       ] }),
@@ -8705,13 +8717,13 @@ function Lp({
                 "input",
                 {
                   type: "checkbox",
-                  checked: u.enable,
+                  checked: c.enable,
                   onChange: (v) => w((ce) => ({ ...ce, enable: v.target.checked })),
                   disabled: xe || !g
                 }
               ),
               /* @__PURE__ */ o.jsx("span", { className: "switch-track" }),
-              /* @__PURE__ */ o.jsx("span", { children: u.enable ? "Attiva" : "Spenta" })
+              /* @__PURE__ */ o.jsx("span", { children: c.enable ? "Attiva" : "Spenta" })
             ] })
           ] }),
           /* @__PURE__ */ o.jsxs("div", { className: "inline-actions", style: { justifyContent: "space-between" }, children: [
@@ -8731,7 +8743,7 @@ function Lp({
                 "select",
                 {
                   className: "input mono",
-                  value: u.adjustMinutes,
+                  value: c.adjustMinutes,
                   onChange: (v) => w((ce) => ({ ...ce, adjustMinutes: Number(v.target.value) })),
                   disabled: xe || !g,
                   children: [
@@ -8744,7 +8756,7 @@ function Lp({
               )
             ] })
           ] }),
-          /* @__PURE__ */ o.jsxs("div", { className: `dst-rules ${u.enable ? "" : "muted-block"}`, children: [
+          /* @__PURE__ */ o.jsxs("div", { className: `dst-rules ${c.enable ? "" : "muted-block"}`, children: [
             /* @__PURE__ */ o.jsxs("div", { className: "dst-rule-box", children: [
               /* @__PURE__ */ o.jsx("div", { className: "dst-rule-title", children: "Inizio Ora Legale" }),
               /* @__PURE__ */ o.jsxs("div", { className: "form-row-2", children: [
@@ -8754,7 +8766,7 @@ function Lp({
                     "select",
                     {
                       className: "input",
-                      value: u.beginMonth,
+                      value: c.beginMonth,
                       onChange: (v) => w((ce) => ({ ...ce, beginMonth: Number(v.target.value) })),
                       disabled: xe || !g,
                       children: Mc.map((v, ce) => /* @__PURE__ */ o.jsx("option", { value: ce + 1, children: v }, v))
@@ -8767,7 +8779,7 @@ function Lp({
                     "select",
                     {
                       className: "input",
-                      value: u.beginWeekIndex,
+                      value: c.beginWeekIndex,
                       onChange: (v) => w((ce) => ({ ...ce, beginWeekIndex: Number(v.target.value) })),
                       disabled: xe || !g,
                       children: Tc.map((v) => /* @__PURE__ */ o.jsx("option", { value: v.value, children: v.label }, v.value))
@@ -8782,7 +8794,7 @@ function Lp({
                     "select",
                     {
                       className: "input",
-                      value: u.beginWeekDay,
+                      value: c.beginWeekDay,
                       onChange: (v) => w((ce) => ({ ...ce, beginWeekDay: Number(v.target.value) })),
                       disabled: xe || !g,
                       children: Pc.map((v) => /* @__PURE__ */ o.jsx("option", { value: v.value, children: v.label }, v.value))
@@ -8795,7 +8807,7 @@ function Lp({
                     "select",
                     {
                       className: "input mono",
-                      value: `${qe(u.beginHour)}:${qe(u.beginMinute)}`,
+                      value: `${qe(c.beginHour)}:${qe(c.beginMinute)}`,
                       onChange: (v) => {
                         const [ce, Ie] = v.target.value.split(":");
                         w((Ye) => ({
@@ -8808,7 +8820,7 @@ function Lp({
                       disabled: xe || !g,
                       children: [
                         Array.from({ length: 24 }, (v, ce) => `${qe(ce)}:00`).map((v) => /* @__PURE__ */ o.jsx("option", { value: v, children: v }, v)),
-                        u.beginMinute !== 0 && /* @__PURE__ */ o.jsx("option", { value: `${qe(u.beginHour)}:${qe(u.beginMinute)}`, children: `${qe(u.beginHour)}:${qe(u.beginMinute)}` })
+                        c.beginMinute !== 0 && /* @__PURE__ */ o.jsx("option", { value: `${qe(c.beginHour)}:${qe(c.beginMinute)}`, children: `${qe(c.beginHour)}:${qe(c.beginMinute)}` })
                       ]
                     }
                   )
@@ -8824,7 +8836,7 @@ function Lp({
                     "select",
                     {
                       className: "input",
-                      value: u.endMonth,
+                      value: c.endMonth,
                       onChange: (v) => w((ce) => ({ ...ce, endMonth: Number(v.target.value) })),
                       disabled: xe || !g,
                       children: Mc.map((v, ce) => /* @__PURE__ */ o.jsx("option", { value: ce + 1, children: v }, v))
@@ -8837,7 +8849,7 @@ function Lp({
                     "select",
                     {
                       className: "input",
-                      value: u.endWeekIndex,
+                      value: c.endWeekIndex,
                       onChange: (v) => w((ce) => ({ ...ce, endWeekIndex: Number(v.target.value) })),
                       disabled: xe || !g,
                       children: Tc.map((v) => /* @__PURE__ */ o.jsx("option", { value: v.value, children: v.label }, v.value))
@@ -8852,7 +8864,7 @@ function Lp({
                     "select",
                     {
                       className: "input",
-                      value: u.endWeekDay,
+                      value: c.endWeekDay,
                       onChange: (v) => w((ce) => ({ ...ce, endWeekDay: Number(v.target.value) })),
                       disabled: xe || !g,
                       children: Pc.map((v) => /* @__PURE__ */ o.jsx("option", { value: v.value, children: v.label }, v.value))
@@ -8865,7 +8877,7 @@ function Lp({
                     "select",
                     {
                       className: "input mono",
-                      value: `${qe(u.endHour)}:${qe(u.endMinute)}`,
+                      value: `${qe(c.endHour)}:${qe(c.endMinute)}`,
                       onChange: (v) => {
                         const [ce, Ie] = v.target.value.split(":");
                         w((Ye) => ({
@@ -8878,7 +8890,7 @@ function Lp({
                       disabled: xe || !g,
                       children: [
                         Array.from({ length: 24 }, (v, ce) => `${qe(ce)}:00`).map((v) => /* @__PURE__ */ o.jsx("option", { value: v, children: v }, v)),
-                        u.endMinute !== 0 && /* @__PURE__ */ o.jsx("option", { value: `${qe(u.endHour)}:${qe(u.endMinute)}`, children: `${qe(u.endHour)}:${qe(u.endMinute)}` })
+                        c.endMinute !== 0 && /* @__PURE__ */ o.jsx("option", { value: `${qe(c.endHour)}:${qe(c.endMinute)}`, children: `${qe(c.endHour)}:${qe(c.endMinute)}` })
                       ]
                     }
                   )
@@ -9201,10 +9213,10 @@ function Lp({
     ] })
   ] });
 }
-function rn({ k: s, v: f, mono: c = !1 }) {
+function rn({ k: s, v: f, mono: u = !1 }) {
   return /* @__PURE__ */ o.jsxs("div", { className: "kv", children: [
     /* @__PURE__ */ o.jsx("span", { className: "kv-k", children: s }),
-    /* @__PURE__ */ o.jsx("span", { className: `kv-v ${c ? "mono" : ""}`, children: f })
+    /* @__PURE__ */ o.jsx("span", { className: `kv-v ${u ? "mono" : ""}`, children: f })
   ] });
 }
 const $p = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
@@ -9212,10 +9224,10 @@ function Op(s) {
   if (!s) return "-- · --:--:--";
   const f = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2}:\d{2})$/.exec(s.trim());
   if (!f) return s;
-  const c = Number(f[2]) - 1, _ = $p[c] ?? f[2];
+  const u = Number(f[2]) - 1, _ = $p[u] ?? f[2];
   return `${Number(f[3])} ${_} ${f[1]} · ${f[4]}`;
 }
-function Ip({ haMode: s = !1, haUser: f, haNarrow: c = !1, onToggleMenu: _ }) {
+function Ip({ haMode: s = !1, haUser: f, haNarrow: u = !1, onToggleMenu: _ }) {
   const [j, g] = k.useState(s ? f || "Home Assistant" : null), [ne, G] = k.useState(!s), [T, B] = k.useState("live"), [K, O] = k.useState(void 0), [N, de] = k.useState(void 0), [je, ie] = k.useState([]), [A, me] = k.useState(null), [Z, Ne] = k.useState(null), ve = k.useCallback(async () => {
     try {
       const [P, H] = await Promise.all([nt.channels(), nt.systemStatus()]);
@@ -9254,7 +9266,7 @@ function Ip({ haMode: s = !1, haUser: f, haNarrow: c = !1, onToggleMenu: _ }) {
   return ne ? /* @__PURE__ */ o.jsx("div", { className: "login-wrap", style: { color: "var(--muted)" }, children: "Caricamento..." }) : !j && !s ? /* @__PURE__ */ o.jsx(hp, { onSuccess: (P) => g(P) }) : /* @__PURE__ */ o.jsxs("div", { className: "app-shell", children: [
     /* @__PURE__ */ o.jsxs("header", { className: "topbar", children: [
       /* @__PURE__ */ o.jsxs("div", { className: "brand-area", children: [
-        s && c && _ && /* @__PURE__ */ o.jsx(
+        s && u && _ && /* @__PURE__ */ o.jsx(
           "button",
           {
             type: "button",
@@ -9376,8 +9388,8 @@ function Ip({ haMode: s = !1, haUser: f, haNarrow: c = !1, onToggleMenu: _ }) {
 }
 const Ap = ':host{display:block;width:100%;min-height:100%}:root,:host{--bg: #080a0f;--surface: #0e121a;--surface-2: #141924;--surface-3: #1a2130;--surface-inset: #080a0f;--topbar-bg: rgba(10, 13, 20, .88);--border: rgba(255, 255, 255, .075);--border-strong: rgba(255, 255, 255, .14);--border-subtle: rgba(255, 255, 255, .05);--card-radius: 12px;--text: #f1f5f9;--text-dim: #cbd5e1;--muted: #7e8ca0;--accent: #38bdf8;--accent-strong: #0284c7;--accent-hover: #0369a1;--accent-text: #ffffff;--accent-bg: rgba(56, 189, 248, .13);--accent-bg-hover: rgba(56, 189, 248, .22);--accent-border: rgba(56, 189, 248, .36);--ok: #22c55e;--ok-text: #4ade80;--ok-bg: rgba(34, 197, 94, .13);--warn: #f59e0b;--warn-text: #fbbf24;--warn-bg: rgba(245, 158, 11, .14);--err: #ef4444;--err-text: #fca5a5;--err-bg: rgba(239, 68, 68, .1);--err-border: rgba(239, 68, 68, .45);--bg-glow: radial-gradient(1200px 600px at 50% -120px, rgba(56, 189, 248, .06), transparent 65%);--track-bg: rgba(255, 255, 255, .1);--buffer-bg: rgba(255, 255, 255, .16);--thumb-bg: #ffffff;--hover-cursor: rgba(255, 255, 255, .45);--chk-fg: #080a0f;--cal-muted: #64748b;--cal-selected-fg: #ffffff;--tl-seg-bg: rgba(56, 189, 248, .24);--tl-seg-border: rgba(56, 189, 248, .65);--tl-seg-active-bg: rgba(56, 189, 248, .45);--tl-seg-active-border: #7dd3fc;--hud-bg: rgba(8, 10, 15, .74);--hud-bg-hover: rgba(26, 33, 48, .9);--hud-border: rgba(255, 255, 255, .12);--hud-text: #f1f5f9;--hud-dim: #cbd5e1;--sans: Inter, "Noto Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;--mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}:host([data-ha-theme="dark"]),.dvr-root[data-ha-theme=dark]{--bg: var(--primary-background-color, #080a0f);--surface: var(--card-background-color, var(--ha-card-background, #0e121a));--surface-2: var(--secondary-background-color, #141924);--surface-3: color-mix(in srgb, var(--surface) 78%, var(--text) 22%);--surface-inset: color-mix(in srgb, var(--bg) 70%, var(--surface));--topbar-bg: color-mix(in srgb, var(--surface) 92%, transparent);--border: var(--divider-color, rgba(255, 255, 255, .085));--border-strong: color-mix(in srgb, var(--text) 22%, transparent);--border-subtle: color-mix(in srgb, var(--border) 60%, transparent);--card-radius: var(--ha-card-border-radius, 12px);--text: var(--primary-text-color, #f1f5f9);--text-dim: color-mix(in srgb, var(--text) 82%, var(--muted));--muted: var(--secondary-text-color, #7e8ca0);--accent: var(--primary-color, #38bdf8);--accent-strong: var(--primary-color, #0284c7);--accent-hover: color-mix(in srgb, var(--accent-strong) 84%, #000);--accent-text: var(--text-primary-color, #ffffff);--accent-bg: color-mix(in srgb, var(--accent) 15%, transparent);--accent-bg-hover: color-mix(in srgb, var(--accent) 24%, transparent);--accent-border: color-mix(in srgb, var(--accent) 42%, transparent);--ok: var(--success-color, #22c55e);--ok-text: color-mix(in srgb, var(--ok) 78%, #ffffff);--ok-bg: color-mix(in srgb, var(--ok) 15%, transparent);--warn: var(--warning-color, #f59e0b);--warn-text: color-mix(in srgb, var(--warn) 78%, #ffffff);--warn-bg: color-mix(in srgb, var(--warn) 15%, transparent);--err: var(--error-color, #ef4444);--err-text: color-mix(in srgb, var(--err) 72%, #ffffff);--err-bg: color-mix(in srgb, var(--err) 12%, transparent);--err-border: color-mix(in srgb, var(--err) 45%, transparent);--bg-glow: radial-gradient(1200px 600px at 50% -120px, color-mix(in srgb, var(--accent) 8%, transparent), transparent 65%);--cal-muted: var(--muted);--tl-seg-bg: color-mix(in srgb, var(--accent) 24%, transparent);--tl-seg-border: color-mix(in srgb, var(--accent) 68%, transparent);--tl-seg-active-bg: color-mix(in srgb, var(--accent) 45%, transparent);--tl-seg-active-border: color-mix(in srgb, var(--accent) 85%, #ffffff);color-scheme:dark}:host([data-ha-theme="light"]),.dvr-root[data-ha-theme=light]{--bg: var(--primary-background-color, #f1f5f9);--surface: var(--card-background-color, var(--ha-card-background, #ffffff));--surface-2: var(--secondary-background-color, #e2e8f0);--surface-3: color-mix(in srgb, var(--surface) 84%, var(--primary-color, #0284c7) 16%);--surface-inset: color-mix(in srgb, var(--secondary-background-color, #e2e8f0) 48%, var(--surface));--topbar-bg: color-mix(in srgb, var(--surface) 94%, transparent);--border: var(--divider-color, rgba(15, 23, 42, .12));--border-strong: color-mix(in srgb, var(--text) 24%, transparent);--border-subtle: color-mix(in srgb, var(--border) 65%, transparent);--card-radius: var(--ha-card-border-radius, 12px);--text: var(--primary-text-color, #0f172a);--text-dim: color-mix(in srgb, var(--text) 85%, var(--bg));--muted: var(--secondary-text-color, #475569);--accent: var(--primary-color, #0284c7);--accent-strong: var(--primary-color, #0284c7);--accent-hover: color-mix(in srgb, var(--accent-strong) 84%, #000);--accent-text: var(--text-primary-color, #ffffff);--accent-bg: color-mix(in srgb, var(--accent) 13%, transparent);--accent-bg-hover: color-mix(in srgb, var(--accent) 21%, transparent);--accent-border: color-mix(in srgb, var(--accent) 44%, transparent);--ok: var(--success-color, #16a34a);--ok-text: color-mix(in srgb, var(--ok) 82%, #000000);--ok-bg: color-mix(in srgb, var(--ok) 14%, transparent);--warn: var(--warning-color, #d97706);--warn-text: color-mix(in srgb, var(--warn) 82%, #000000);--warn-bg: color-mix(in srgb, var(--warn) 14%, transparent);--err: var(--error-color, #dc2626);--err-text: color-mix(in srgb, var(--err) 82%, #000000);--err-bg: color-mix(in srgb, var(--err) 11%, transparent);--err-border: color-mix(in srgb, var(--err) 40%, transparent);--bg-glow: none;--track-bg: color-mix(in srgb, var(--text) 14%, transparent);--buffer-bg: color-mix(in srgb, var(--text) 24%, transparent);--thumb-bg: var(--surface);--hover-cursor: color-mix(in srgb, var(--text) 42%, transparent);--chk-fg: var(--text-primary-color, #ffffff);--cal-muted: color-mix(in srgb, var(--muted) 75%, transparent);--cal-selected-fg: var(--text);--tl-seg-bg: color-mix(in srgb, var(--accent) 22%, transparent);--tl-seg-border: color-mix(in srgb, var(--accent) 78%, transparent);--tl-seg-active-bg: color-mix(in srgb, var(--accent) 42%, transparent);--tl-seg-active-border: var(--accent);color-scheme:light}*,*:before,*:after{box-sizing:border-box}html,body,#root,.dvr-root{margin:0;min-height:100%;background:var(--bg-glow),var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;-webkit-font-smoothing:antialiased}button,input,select{font:inherit;color:inherit}button{background:none;border:0;padding:0}.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}.app-shell{display:flex;flex-direction:column;min-height:100dvh}.topbar{position:sticky;top:0;z-index:30;min-height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 20px;background:var(--topbar-bg);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}.brand-area{display:flex;align-items:center;gap:10px}.logo-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--accent-bg),transparent);border:1px solid var(--accent-border);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0}.brand-title{font-size:14.5px;font-weight:650;letter-spacing:-.02em;color:var(--text);white-space:nowrap}.status-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--border);font-size:11.5px;color:var(--text-dim);white-space:nowrap}.dot{width:7px;height:7px;border-radius:50%;display:inline-block;background:var(--muted);flex-shrink:0}.dot.ok{background:var(--ok);box-shadow:0 0 8px #22c55ea6}.dot.warn{background:var(--warn)}.dot.accent{background:var(--accent)}.dot.err{background:var(--err);box-shadow:0 0 6px #ef4444b3}.nav-pills{display:flex;align-items:center;gap:4px;padding:4px;border-radius:11px;background:var(--surface);border:1px solid var(--border)}.nav-tab{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:6px 15px;border-radius:8px;font-size:12.5px;font-weight:500;color:var(--muted);letter-spacing:-.01em;cursor:pointer;white-space:nowrap;transition:background .15s ease,color .15s ease}.nav-tab:hover{color:var(--text-dim)}.nav-tab.active{background:var(--surface-3);color:var(--text);box-shadow:inset 0 1px 0 var(--border-subtle)}.topbar-right{display:flex;align-items:center;gap:8px}.clock-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:var(--text-dim);font-size:11.5px;white-space:nowrap}.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 11px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}.btn:hover:not(:disabled){background:var(--surface-2);border-color:var(--border-strong);color:var(--text)}.btn.primary{background:var(--accent-bg);border-color:var(--accent-border);color:var(--accent)}.btn.primary:hover:not(:disabled){background:var(--accent-bg-hover)}.btn.solid{background:var(--accent-strong);border-color:var(--accent);color:var(--accent-text)}.btn.solid:hover:not(:disabled){background:var(--accent-hover)}.btn.ghost{background:transparent;border-color:var(--border)}.btn.icon-only{padding:6px 8px}.btn:disabled{opacity:.45;cursor:not-allowed}.seg-group{display:inline-flex;align-items:center;gap:3px;padding:3px;border-radius:9px;background:var(--surface);border:1px solid var(--border)}.seg-group.wrap-pills{display:inline-flex;flex-wrap:wrap;max-width:100%}.seg-group.wrap-pills .seg-item{max-width:100%;overflow:hidden;text-overflow:ellipsis}.seg-prefix{display:inline-flex;align-items:center;padding:0 4px 0 6px;color:var(--muted)}.seg-item{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:6px;font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap;cursor:pointer;transition:background .15s ease,color .15s ease}.seg-item:hover{color:var(--text-dim)}.seg-item.active{background:var(--surface-3);color:var(--text)}.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--card-radius)}.alert-err{padding:10px 14px;border-radius:10px;border:1px solid var(--err-border);background:var(--err-bg);color:var(--err-text);font-size:12.5px}.alert-ok{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ok) 42%,transparent);background:var(--ok-bg);color:var(--ok-text);font-size:12.5px}.main-content{flex:1;padding:16px 20px 18px;display:flex;flex-direction:column;min-height:0;width:100%;max-width:1720px;margin:0 auto}.login-wrap{min-height:100dvh;display:grid;place-items:center;padding:24px}.login-card{width:100%;max-width:390px;padding:24px;display:flex;flex-direction:column;gap:15px;box-shadow:0 24px 60px #0000008c}.field{display:flex;flex-direction:column;gap:5px;min-width:0}.field label,.field>span{font-size:11.5px;color:var(--muted);font-weight:500}.field.inline-field{flex-direction:row;align-items:center;gap:8px}.field.inline-field>span{white-space:nowrap}.input{width:100%;min-width:0;background:var(--surface-inset);border:1px solid var(--border-strong);border-radius:8px;padding:7px 10px;font-size:12.5px;color:var(--text)}.input:focus{outline:none;border-color:var(--accent)}.input:disabled{opacity:.55;cursor:not-allowed}.live-stage{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0}.live-stage:fullscreen{background:var(--bg);padding:12px}.live-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;flex-shrink:0}.toolbar-left,.toolbar-right{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.bento-live{display:flex;flex-direction:column;gap:12px}.bento-live .row-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.bento-live .row-bot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.cam-grid{display:grid;gap:12px}.cam-grid.cols-1{grid-template-columns:1fr}.cam-grid.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.cam-grid.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.cam-grid.focus-matrix{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:dense}.cam-grid.focus-matrix .cam-tile.featured{grid-column:span 2;grid-row:span 2;aspect-ratio:auto;height:100%;min-height:280px}.cam-tile{position:relative;display:flex;flex-direction:column;border-radius:12px;overflow:hidden;background:#04060a;border:1px solid var(--border);aspect-ratio:16 / 9;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease}.cam-media-wrap{position:relative;flex:1;width:100%;min-height:0;background:#04060a;overflow:hidden}.cam-grid.cols-1 .cam-tile{max-height:76dvh;margin:0 auto;width:100%}.cam-tile.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent-border)}.cam-tile video{width:100%;height:100%;object-fit:contain;display:block;background:#04060a;pointer-events:none;transition:transform .08s ease-out;will-change:transform}.cam-media-wrap.zoomed{cursor:grab}.cam-media-wrap.zoomed.dragging{cursor:grabbing}.cam-media-wrap.dragging video,.video-stage.dragging video{transition:none}.cam-grad-top{position:absolute;inset:0 0 auto 0;height:68px;background:linear-gradient(to bottom,rgba(6,8,13,.72),transparent);pointer-events:none;z-index:2}.cam-grad-bot{position:absolute;inset:auto 0 0 0;height:58px;background:linear-gradient(to top,rgba(6,8,13,.88) 0%,rgba(6,8,13,.42) 55%,transparent 100%);pointer-events:none;z-index:2}.cam-hud-top{position:absolute;top:10px;left:10px;right:10px;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:8px}.hud-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border-radius:8px;background:var(--hud-bg);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--hud-border);white-space:nowrap;max-width:calc(100% - 130px);overflow:hidden}.cam-id{font-size:11px;color:#38bdf8;font-weight:600}.cam-name{font-size:12px;font-weight:600;color:var(--hud-text);letter-spacing:.01em;overflow:hidden;text-overflow:ellipsis}.proto-tag{font-size:10px;font-weight:600;letter-spacing:.04em;padding:2px 6px;border-radius:5px;background:#94a3b838;color:var(--hud-dim);cursor:pointer}.proto-tag.live{background:#22c55e38;color:#4ade80}.proto-tag.connecting{background:#f59e0b38;color:#fbbf24}.proto-tag.error{background:#ef44443d;color:#fca5a5}.hud-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}.hud-icon{width:28px;height:28px;border-radius:7px;background:var(--hud-bg);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--hud-border);color:var(--hud-dim);display:flex;align-items:center;justify-content:center;cursor:pointer}.hud-icon:hover{background:var(--hud-bg-hover);color:var(--hud-text);border-color:#ffffff47}.cam-hud-bot{position:absolute;bottom:9px;left:11px;right:11px;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;pointer-events:none}.cam-hud-bot-right{display:flex;align-items:center;gap:7px;pointer-events:auto}.zoom-ctrl{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:7px;background:var(--bg);border:1px solid var(--border);color:var(--text-dim)}.zoom-btn,.zoom-val{display:inline-flex;align-items:center;justify-content:center;height:22px;min-width:22px;padding:0 5px;border-radius:5px;cursor:pointer;color:inherit}.zoom-val{font-size:11px;font-weight:600;color:var(--accent)}.zoom-btn:hover:not(:disabled),.zoom-val:hover{background:var(--surface-2);color:var(--text)}.zoom-btn:disabled{opacity:.4;cursor:not-allowed}.zoom-ctrl.compact{padding:1px 2px;background:var(--hud-bg);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-color:var(--hud-border);color:var(--hud-dim)}.zoom-ctrl.compact .zoom-btn,.zoom-ctrl.compact .zoom-val{height:20px;min-width:20px;padding:0 4px}.zoom-ctrl.compact .zoom-btn:hover:not(:disabled),.zoom-ctrl.compact .zoom-val:hover{background:var(--hud-bg-hover);color:var(--hud-text)}.zoom-ctrl.compact .zoom-val{color:#38bdf8}.rec-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:5px;background:var(--hud-bg);border:1px solid var(--hud-border);font-size:10px;font-weight:600;color:var(--hud-dim);letter-spacing:.04em}.telemetry{font-size:11px;color:var(--hud-text);text-shadow:0 1px 3px rgba(0,0,0,.85)}.video-overlay{position:absolute;top:0;right:0;bottom:0;left:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;background:#04060ab8;color:var(--hud-dim);font-size:12.5px;text-align:center}.video-buffer-pill{position:absolute;left:12px;bottom:12px;z-index:5;padding:4px 10px;border-radius:999px;font-size:11.5px;background:#080a0fd1;border:1px solid rgba(56,189,248,.4);color:#38bdf8;pointer-events:none}.live-footer{min-height:38px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:6px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--border);font-size:11.5px;color:var(--muted)}.footer-left,.footer-right{display:flex;align-items:center;flex-wrap:wrap;gap:12px}.sep{color:var(--border-strong)}.pb-view{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0}.pb-topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;flex-shrink:0}.pb-left-filters,.pb-right-filters{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0;max-width:100%}.pb-grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,28vw,392px);align-items:start;gap:14px}.pb-main{display:flex;flex-direction:column;gap:12px;min-width:0}.player-card{position:relative;display:flex;flex-direction:column;overflow:hidden}.video-stage{position:relative;width:100%;aspect-ratio:16 / 9;max-height:62dvh;background:#04060a;overflow:hidden}.player-card:fullscreen{display:flex;flex-direction:column;background:#04060a}.player-card:fullscreen .video-stage{flex:1;aspect-ratio:auto;max-height:none}.video-stage video{width:100%;height:100%;object-fit:contain;display:block;background:#04060a;pointer-events:none;transition:transform .08s ease-out;will-change:transform}.video-top-hud{position:absolute;top:12px;left:12px;right:12px;z-index:4;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.pb-badge{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:9px;background:var(--hud-bg);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--hud-border);color:var(--hud-text);font-size:12px}.pb-actions-hud{display:flex;align-items:center;gap:6px}.glass-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;background:var(--hud-bg);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--hud-border);color:var(--hud-text);font-size:11.5px;font-weight:500;cursor:pointer}.glass-btn:hover:not(:disabled){background:var(--hud-bg-hover);border-color:#ffffff47}.glass-btn.accent{background:#0284c7db;border-color:#38bdf8b3;color:#fff}.glass-btn.accent:hover:not(:disabled){background:#0369a1f2}.glass-btn:disabled{opacity:.45;cursor:not-allowed}.transport{padding:10px 14px 12px;background:var(--surface);border-top:1px solid var(--border);display:flex;flex-direction:column;gap:9px;flex-shrink:0}.scrub-row{display:flex;align-items:center;gap:10px}.mono-time{font-size:11.5px;color:var(--text-dim);min-width:42px}.scrub-visual-wrap{position:relative;flex:1;height:18px;display:flex;align-items:center}.scrub-track{position:relative;width:100%;height:5px;border-radius:999px;background:var(--track-bg)}.scrub-buffer{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--buffer-bg)}.scrub-fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--accent)}.scrub-thumb{position:absolute;top:50%;transform:translate(-50%,-50%);width:13px;height:13px;border-radius:50%;background:var(--thumb-bg);border:2.5px solid var(--accent);box-shadow:0 0 8px var(--accent-border);pointer-events:none}.clip-scrubber-overlay{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;touch-action:none}.ctrl-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.ctrl-left,.ctrl-center,.ctrl-right{display:flex;align-items:center;gap:6px}.step-strip{display:inline-flex;align-items:center;flex-wrap:wrap;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:2px;gap:2px}.step-btn{padding:4px 8px;border-radius:6px;font-size:11px;color:var(--text-dim);cursor:pointer}.step-btn:hover{background:var(--surface-2);color:var(--text)}.step-div{width:1px;height:14px;background:var(--border);margin:0 2px}.timeline-card{padding:12px 14px 13px;display:flex;flex-direction:column;gap:10px;flex-shrink:0}.tl-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.tl-head-left,.tl-head-right{display:flex;align-items:center;flex-wrap:wrap;gap:7px}.legend{display:inline-flex;align-items:center;gap:12px;font-size:11px;color:var(--muted)}.leg-item{display:inline-flex;align-items:center;gap:5px}.swatch{width:8px;height:8px;border-radius:2px;display:inline-block}.tl-track{position:relative;height:86px;background:var(--surface-inset);border:1px solid var(--border);border-radius:9px;overflow:hidden;cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:none}.tl-segs{position:absolute;left:0;right:0;top:28px;height:34px}.tl-seg{position:absolute;top:0;bottom:0;background:var(--tl-seg-bg);border-top:2px solid var(--tl-seg-border);border-right:1px solid var(--surface);border-radius:2px}.tl-seg.active{background:var(--tl-seg-active-bg);border-top:2px solid var(--tl-seg-active-border)}.tl-motion{position:absolute;bottom:0;height:4px;background:var(--warn);border-radius:1px;opacity:.95}.tl-range{position:absolute;top:25px;bottom:21px;background:var(--ok-bg);border-left:2px solid var(--ok);border-right:2px solid var(--ok);border-top:1px dashed var(--ok);z-index:3;pointer-events:none}.tl-range-pill{position:absolute;top:4px;transform:translate(-50%);padding:2px 8px;border-radius:5px;background:var(--ok);border:1px solid var(--ok);color:#fff;font-size:10px;display:inline-flex;align-items:center;gap:6px;z-index:6;white-space:nowrap}.tl-range-act{display:inline-flex;align-items:center;gap:4px;color:#fff;cursor:pointer}.tl-range-act:hover{text-decoration:underline}.tl-cursor{position:absolute;top:22px;bottom:0;width:2px;background:var(--ok);box-shadow:0 0 8px var(--ok-bg);z-index:5;pointer-events:none}.tl-cursor:before{content:"";position:absolute;top:0;left:-4px;width:10px;height:7px;background:var(--ok);clip-path:polygon(0 0,100% 0,50% 100%)}.tl-hover{position:absolute;top:22px;bottom:20px;width:1px;background:var(--hover-cursor);z-index:4;pointer-events:none}.tl-tooltip{position:absolute;top:4px;transform:translate(-50%);padding:2px 7px;border-radius:5px;background:var(--surface);border:1px solid var(--border-strong);font-size:10px;color:var(--text);z-index:6;white-space:nowrap;pointer-events:none}.tl-tooltip.has-rec{border-color:var(--accent-border);color:var(--accent)}.tl-ticks{position:absolute;left:0;right:0;bottom:0;height:20px;border-top:1px solid var(--border-subtle);pointer-events:none}.tl-tick{position:absolute;bottom:0;height:18px;border-left:1px solid var(--border);padding-left:4px;font-size:10px;color:var(--muted);line-height:18px}.pb-sidebar{display:flex;flex-direction:column;gap:12px;min-height:0}.cal-card{padding:12px 14px;flex-shrink:0}.card-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.card-title{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--text)}.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.cal-dow{font-size:10.5px;color:var(--muted);padding-bottom:2px;font-weight:500}.cal-day{position:relative;height:26px;border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11.5px;color:var(--cal-muted);cursor:pointer}.cal-day.empty{cursor:default}.cal-day:disabled{opacity:.35;cursor:not-allowed}.cal-day:not(:disabled):not(.empty):hover{background:var(--surface-2);color:var(--text)}.cal-day.avail{background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border)}.cal-day.avail:after{content:"";width:4px;height:4px;border-radius:50%;background:var(--ok);margin-top:1px}.cal-day.selected{background:var(--accent-bg);border:1px solid var(--accent);color:var(--cal-selected-fg);font-weight:650}.cal-day.selected:after{background:var(--accent)}.cal-foot{margin-top:9px;padding-top:8px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted)}.seg-card{flex:1;padding:12px 14px;display:flex;flex-direction:column;gap:9px;min-height:260px}.seg-filters{display:flex;align-items:center;justify-content:space-between;gap:6px}.mini-select{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:7px;background:var(--surface-inset);border:1px solid var(--border);font-size:11.5px;color:var(--text-dim)}.seg-bulk-bar{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:8px;background:var(--accent-bg);border:1px solid var(--accent-border);font-size:11.5px;color:var(--accent)}.seg-list{flex:1;display:flex;flex-direction:column;gap:7px;max-height:310px;overflow-y:auto;padding-right:2px}.seg-row{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;background:var(--surface-inset);border:1px solid var(--border)}.seg-row.active{border-color:var(--accent-border);background:var(--accent-bg)}.chk{width:15px;height:15px;border-radius:4px;border:1px solid var(--border-strong);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--chk-fg);cursor:pointer}.chk.checked{background:var(--accent);border-color:var(--accent)}.seg-info{flex:1;min-width:0}.seg-time-line{display:flex;align-items:center;justify-content:space-between;gap:6px}.seg-time{font-size:11.5px;font-weight:600;color:var(--text);white-space:nowrap}.seg-dur{font-size:10.5px;padding:1px 6px;border-radius:5px;background:var(--surface-2);color:var(--accent)}.seg-meta{display:flex;align-items:center;gap:8px;margin-top:3px;font-size:11px;color:var(--muted)}.seg-prog{margin-top:6px;height:3px;border-radius:999px;background:var(--surface-3);overflow:hidden}.seg-prog>div{height:100%;background:var(--accent)}.seg-btns{display:flex;align-items:center;gap:4px;flex-shrink:0}.sm-btn{width:26px;height:26px;border-radius:7px;background:var(--surface-2);border:1px solid var(--border);color:var(--text-dim);display:flex;align-items:center;justify-content:center;cursor:pointer}.sm-btn:hover{border-color:var(--border-strong);color:var(--text)}.sm-btn.play{background:var(--accent-strong);border-color:var(--accent);color:var(--accent-text)}.settings-view{display:flex;flex-direction:column;gap:14px}.set-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}.set-title-wrap{display:flex;flex-direction:column;gap:3px}.set-title-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.set-title{margin:0;font-size:16px;font-weight:650;letter-spacing:-.02em}.mvp-pill{padding:3px 9px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-size:11px;color:var(--muted)}.set-sub{margin:0;font-size:12px;color:var(--muted)}.time-hero-card{padding:16px 18px;display:flex;flex-direction:column;gap:14px}.time-hero-hdr{flex-wrap:wrap}.time-hero-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.clock-compare-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.clock-box{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:10px;background:var(--surface-inset);border:1px solid var(--border)}.clock-lbl{font-size:11px;color:var(--muted)}.clock-val{font-size:13px;font-weight:600;color:var(--text);overflow-wrap:anywhere}.time-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.subpanel{display:flex;flex-direction:column;gap:10px;padding:13px 14px;border-radius:10px;background:var(--surface-inset);border:1px solid var(--border)}.subpanel-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.subpanel-title{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--text)}.subpanel-sep{height:1px;background:var(--border);margin:2px 0}.form-row-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.form-row-3{display:grid;grid-template-columns:1.3fr .7fr 1fr;gap:10px}.inline-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.preset-chips{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.chip-btn{padding:3px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:11px;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}.chip-btn:hover:not(:disabled){border-color:var(--border-strong);color:var(--text)}.chip-btn.active{background:var(--accent-bg);border-color:var(--accent-border);color:var(--accent)}.chip-btn:disabled{opacity:.5;cursor:not-allowed}.switch-wrap{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:12px;color:var(--text-dim);-webkit-user-select:none;user-select:none}.switch-wrap input{position:absolute;opacity:0;width:0;height:0}.switch-track{position:relative;width:34px;height:19px;border-radius:999px;background:var(--surface-3);border:1px solid var(--border-strong);transition:background .15s ease,border-color .15s ease;flex-shrink:0}.switch-track:after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:var(--text-dim);transition:transform .15s ease,background .15s ease}.switch-wrap input:checked+.switch-track{background:var(--accent-strong);border-color:var(--accent)}.switch-wrap input:checked+.switch-track:after{transform:translate(15px);background:var(--accent-text)}.switch-wrap input:disabled+.switch-track{opacity:.5;cursor:not-allowed}.dst-rules{display:flex;flex-direction:column;gap:10px;transition:opacity .15s ease}.dst-rules.muted-block{opacity:.65}.dst-rule-box{display:flex;flex-direction:column;gap:8px;padding:10px 11px;border-radius:8px;background:var(--surface);border:1px solid var(--border-subtle)}.dst-rule-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}.card-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:10px;border-top:1px solid var(--border)}.card-footer.compact{justify-content:flex-end;padding-top:8px}.footer-hint{font-size:11.5px;color:var(--muted)}.bento-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.info-card{padding:16px 18px;display:flex;flex-direction:column;gap:12px}.info-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}.info-title{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text)}.info-ico{width:28px;height:28px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);color:var(--accent);display:flex;align-items:center;justify-content:center}.kv-list{display:flex;flex-direction:column;gap:8px}.kv{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:7px;border-bottom:1px solid var(--border-subtle);font-size:12px}.kv:last-child{border-bottom:0;padding-bottom:0}.kv-k{color:var(--muted)}.kv-v{color:var(--text);font-weight:500;text-align:right;overflow-wrap:anywhere}.disk-hero{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}.disk-big{font-size:20px;font-weight:650;color:var(--text);letter-spacing:-.02em}.disk-bar{height:8px;border-radius:999px;background:var(--surface-inset);border:1px solid var(--border);overflow:hidden;margin-bottom:4px}.disk-fill{height:100%;background:linear-gradient(90deg,var(--accent-strong) 0%,var(--accent) 72%,var(--warn) 100%);border-radius:999px}.pill-ok,.pill-muted,.pill-warn{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:550;white-space:nowrap}.pill-ok{background:var(--ok-bg);color:var(--ok-text)}.pill-muted{background:var(--surface-2);border:1px solid var(--border);color:var(--muted)}.pill-warn{background:var(--warn-bg);color:var(--warn-text)}.ch-card{padding:16px 18px;display:flex;flex-direction:column;gap:12px}.ch-table-scroll{overflow-x:auto}.ch-table{display:flex;flex-direction:column;gap:8px;min-width:780px}.ch-thead{display:grid;grid-template-columns:240px 185px 115px 220px 1fr;align-items:center;padding:0 12px 6px;border-bottom:1px solid var(--border);font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.ch-row{display:grid;grid-template-columns:240px 185px 115px 220px 1fr;align-items:center;padding:10px 12px;border-radius:10px;background:var(--surface-inset);border:1px solid var(--border)}.ch-ident{display:flex;align-items:center;gap:12px}.ch-thumb{width:68px;height:38px;border-radius:6px;overflow:hidden;border:1px solid var(--border-strong);background:var(--surface-2);flex-shrink:0}.ch-thumb img{width:100%;height:100%;object-fit:cover;display:block}.ch-thumb-empty{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--muted)}.ch-name{font-size:12.5px;font-weight:600;color:var(--text)}.ch-sub{font-size:11px;color:var(--muted);margin-top:2px}.slider-pair{display:flex;flex-direction:column;gap:5px;padding-right:14px}.slider-line{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}.mini-bar{flex:1;height:4px;border-radius:999px;background:var(--surface-3);overflow:hidden}.mini-bar>div{height:100%;background:var(--accent)}.ch-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}@media(max-width:1140px){.hide-md{display:none}.pb-grid{grid-template-columns:1fr}.bento-3{grid-template-columns:repeat(2,minmax(0,1fr))}.time-grid-2{grid-template-columns:1fr}.cam-grid.focus-matrix{grid-template-columns:repeat(2,minmax(0,1fr))}.cam-grid.focus-matrix .cam-tile.featured{grid-column:span 2;grid-row:span 1;aspect-ratio:16 / 9;height:auto;min-height:220px}}@media(max-width:820px){.hide-sm{display:none}.topbar{flex-wrap:wrap;padding:8px 12px}.nav-pills{order:3;width:100%;justify-content:space-around}.nav-tab{flex:1;padding:6px 8px}.main-content{padding:12px}.bento-live .row-top,.bento-live .row-bot,.cam-grid.cols-2,.cam-grid.cols-3,.cam-grid.focus-matrix,.bento-3,.clock-compare-strip,.form-row-2,.form-row-3{grid-template-columns:1fr;flex:none}.cam-grid.focus-matrix .cam-tile.featured{grid-column:span 1;grid-row:span 1;aspect-ratio:16 / 9;height:auto;min-height:190px}.bento-live .cam-tile,.cam-grid .cam-tile{aspect-ratio:16 / 9;min-height:190px}.video-stage{aspect-ratio:16 / 9;min-height:200px}.pb-left-filters{width:100%}.seg-group.wrap-pills{display:flex;width:100%;flex-wrap:wrap}.seg-group.wrap-pills .seg-item{flex:1 1 auto;justify-content:center;min-width:0}.player-card:not(:fullscreen) .video-top-hud{position:static;background:var(--surface);border-bottom:1px solid var(--border);padding:8px 10px;gap:8px}.player-card:not(:fullscreen) .video-stage .cam-grad-top{display:none}.player-card:not(:fullscreen) .pb-badge{background:transparent;border:0;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--text)}.player-card:not(:fullscreen) .pb-actions-hud{width:100%;flex-wrap:wrap}.player-card:not(:fullscreen) .glass-btn{background:var(--surface-2);border-color:var(--border);color:var(--text);-webkit-backdrop-filter:none;backdrop-filter:none;padding:5px 9px}.player-card:not(:fullscreen) .glass-btn.accent{background:var(--accent-strong);border-color:var(--accent);color:var(--accent-text)}.ctrl-row{justify-content:center}}@media(max-width:640px){.cam-tile:not(:fullscreen){aspect-ratio:auto;min-height:0}.cam-tile:not(:fullscreen) .cam-hud-top{position:static;background:var(--surface);border-bottom:1px solid var(--border);padding:6px 8px}.cam-tile:not(:fullscreen) .cam-media-wrap{flex:none;aspect-ratio:16 / 9}.cam-tile:not(:fullscreen) .cam-grad-top{display:none}.cam-tile:not(:fullscreen) .hud-pill{background:transparent;border:0;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none;max-width:none;flex:1;min-width:0}.cam-tile:not(:fullscreen) .cam-id{color:var(--accent)}.cam-tile:not(:fullscreen) .cam-name{color:var(--text)}.cam-tile:not(:fullscreen) .hud-icon{background:var(--surface-2);border-color:var(--border);color:var(--text-dim);-webkit-backdrop-filter:none;backdrop-filter:none}.cam-tile:not(:fullscreen) .proto-tag{background:var(--surface-2);color:var(--text-dim)}.cam-tile:not(:fullscreen) .proto-tag.live{background:var(--ok-bg);color:var(--ok-text)}.cam-tile:not(:fullscreen) .proto-tag.connecting{background:var(--warn-bg);color:var(--warn-text)}.cam-tile:not(:fullscreen) .proto-tag.error{background:var(--err-bg);color:var(--err-text)}}';
 function za(s) {
-  var f, c;
-  return typeof ((f = s == null ? void 0 : s.themes) == null ? void 0 : f.darkMode) == "boolean" ? s.themes.darkMode : typeof window < "u" && !!((c = window.matchMedia) != null && c.call(window, "(prefers-color-scheme: dark)").matches);
+  var f, u;
+  return typeof ((f = s == null ? void 0 : s.themes) == null ? void 0 : f.darkMode) == "boolean" ? s.themes.darkMode : typeof window < "u" && !!((u = window.matchMedia) != null && u.call(window, "(prefers-color-scheme: dark)").matches);
 }
 class Fp extends HTMLElement {
   constructor() {
@@ -9389,28 +9401,28 @@ class Fp extends HTMLElement {
     In(this, "_userName", "");
     In(this, "_root", null);
     In(this, "_mountNode", null);
-    const c = this.attachShadow({ mode: "open" }), _ = document.createElement("style");
+    const u = this.attachShadow({ mode: "open" }), _ = document.createElement("style");
     _.textContent = Ap;
     const j = document.createElement("div");
     j.className = "dvr-root";
     const g = za(null);
-    this._darkMode = g, j.setAttribute("data-ha-theme", g ? "dark" : "light"), c.appendChild(_), c.appendChild(j), this._mountNode = j;
+    this._darkMode = g, j.setAttribute("data-ha-theme", g ? "dark" : "light"), u.appendChild(_), u.appendChild(j), this._mountNode = j;
   }
-  applyThemeAttr(c) {
+  applyThemeAttr(u) {
     var j;
-    const _ = c ? "dark" : "light";
+    const _ = u ? "dark" : "light";
     this.setAttribute("data-ha-theme", _), (j = this._mountNode) == null || j.setAttribute("data-ha-theme", _);
   }
-  set hass(c) {
+  set hass(u) {
     var T, B;
-    const _ = !this._hass && !!c, j = za(c), g = ((T = c == null ? void 0 : c.themes) == null ? void 0 : T.theme) || "", ne = ((B = c == null ? void 0 : c.user) == null ? void 0 : B.name) || "", G = _ || j !== this._darkMode || g !== this._themeName || ne !== this._userName;
-    this._hass = c, this._darkMode = j, this._themeName = g, this._userName = ne, this.applyThemeAttr(j), Sa(() => this._hass), G && this.render();
+    const _ = !this._hass && !!u, j = za(u), g = ((T = u == null ? void 0 : u.themes) == null ? void 0 : T.theme) || "", ne = ((B = u == null ? void 0 : u.user) == null ? void 0 : B.name) || "", G = _ || j !== this._darkMode || g !== this._themeName || ne !== this._userName;
+    this._hass = u, this._darkMode = j, this._themeName = g, this._userName = ne, this.applyThemeAttr(j), Sa(() => this._hass), G && this.render();
   }
-  set narrow(c) {
-    const _ = !!c;
+  set narrow(u) {
+    const _ = !!u;
     this._narrow !== _ && (this._narrow = _, this.render());
   }
-  set panel(c) {
+  set panel(u) {
   }
   connectedCallback() {
     Sa(() => this._hass), !this._root && this._mountNode && (this._root = Xf.createRoot(this._mountNode)), this.applyThemeAttr(za(this._hass)), this.render();
@@ -9419,13 +9431,13 @@ class Fp extends HTMLElement {
     this._root && (this._root.unmount(), this._root = null), Sa(null);
   }
   render() {
-    var c;
+    var u;
     !this._root || !this._hass || this._root.render(
       /* @__PURE__ */ o.jsx(k.StrictMode, { children: /* @__PURE__ */ o.jsx(
         Ip,
         {
           haMode: !0,
-          haUser: ((c = this._hass.user) == null ? void 0 : c.name) || "Home Assistant",
+          haUser: ((u = this._hass.user) == null ? void 0 : u.name) || "Home Assistant",
           haNarrow: this._narrow,
           onToggleMenu: () => {
             this.dispatchEvent(

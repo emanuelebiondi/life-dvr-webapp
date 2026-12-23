@@ -159,9 +159,22 @@ async function reqJSON<T>(apiSubPath: string, init?: RequestInit): Promise<T> {
     throw new Error("UNAUTHORIZED");
   }
   const text = await res.text();
-  const data = text ? JSON.parse(text) : {};
+  let data: Record<string, unknown> = {};
+  if (text) {
+    try {
+      data = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      const snippet = text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+      throw new Error(
+        res.ok
+          ? `Risposta non valida dal server (${snippet || "non JSON"})`
+          : `HTTP ${res.status}${snippet ? `: ${snippet}` : ""}`
+      );
+    }
+  }
   if (!res.ok) {
-    throw new Error(data.error || `HTTP ${res.status}`);
+    const errMsg = typeof data.error === "string" && data.error ? data.error : `HTTP ${res.status}`;
+    throw new Error(errMsg);
   }
   return data as T;
 }

@@ -52,7 +52,7 @@ async def _proxy_buffered(
         )
     except LifeDvrAuthError as err:
         return web.json_response({"error": str(err)}, status=502)
-    except (LifeDvrConnectionError, aiohttp.ClientError) as err:
+    except (LifeDvrConnectionError, aiohttp.ClientError, TimeoutError) as err:
         return web.json_response({"error": f"DVR backend unreachable: {err}"}, status=502)
 
     return web.Response(
@@ -106,7 +106,7 @@ async def _proxy_stream(
             return resp
     except (asyncio.CancelledError, ConnectionResetError):
         raise
-    except (LifeDvrAuthError, LifeDvrConnectionError, aiohttp.ClientError) as err:
+    except (LifeDvrAuthError, LifeDvrConnectionError, aiohttp.ClientError, TimeoutError) as err:
         return web.json_response({"error": f"DVR stream failed: {err}"}, status=502)
 
 
