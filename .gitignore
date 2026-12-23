@@ -1,0 +1,33 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!.env.example
+
+# Media & captures
+*.h264
+*.mp4
+*.avi
+*.pcap
+*.pcapng
+captures/
+
+# Build & dependencies
+node_modules/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
+__pycache__/
+*.py[cod]
+backend/dvrapp
+backend/dvrapp.exe
+*.log
+
+# Local screenshots / mockups (keep real camera captures untracked)
+docs/mockups/
+
+# IDE
+.vscode/
+.idea/
+.cursor/

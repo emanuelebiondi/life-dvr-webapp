@@ -1,0 +1,31 @@
+streams:
+  dvr_cam1:
+    - "tcp://${DVR_HUB_BIND:127.0.0.1}:9101"
+  dvr_cam2:
+    - "tcp://${DVR_HUB_BIND:127.0.0.1}:9102"
+  dvr_cam3:
+    - "tcp://${DVR_HUB_BIND:127.0.0.1}:9103"
+  dvr_cam4:
+    - "tcp://${DVR_HUB_BIND:127.0.0.1}:9104"
+  dvr_cam5:
+    - "tcp://${DVR_HUB_BIND:127.0.0.1}:9105"
+  # Uncomment if channels 6..8 are enabled in DVR_HUB_CHANNELS
+  # dvr_cam6:
+  #   - "tcp://${DVR_HUB_BIND:127.0.0.1}:9106"
+  # dvr_cam7:
+  #   - "tcp://${DVR_HUB_BIND:127.0.0.1}:9107"
+  # dvr_cam8:
+  #   - "tcp://${DVR_HUB_BIND:127.0.0.1}:9108"
+
+api:
+  listen: "${GO2RTC_API_LISTEN::1984}"
+
+rtsp:
+  listen: "${GO2RTC_RTSP_LISTEN::8554}"
+
+webrtc:
+  listen: ":8555"
+  candidates:
+    - "127.0.0.1:8555"
+    - "${WEBRTC_LAN_IP:127.0.0.1}:8555"
+    - "stun:8555"

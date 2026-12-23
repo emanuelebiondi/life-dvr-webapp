@@ -1,0 +1,244 @@
+export interface ChannelInfo {
+  userChannel: number;
+  protoChannel: number;
+  name: string;
+  streamId: string;
+  recordMask: number;
+}
+
+export interface SystemStatus {
+  connected: boolean;
+  lastError?: string;
+  boardName?: string;
+  firmware?: string;
+  dvrName?: string;
+  dvrTime?: string;
+  analogChannels: number;
+  diskTotalMb: number;
+  diskFreeMb: number;
+  diskModel?: string;
+  channels: ChannelInfo[];
+}
+
+export interface RecordingFile {
+  startTime: number;
+  stopTime: number;
+  size: number;
+  type: number;
+  fileName: string;
+}
+
+export interface RecordingDateRange {
+  channel: number;
+  minDate?: string;
+  maxDate?: string;
+  dates: string[];
+}
+
+export interface ChannelSettings {
+  userChannel: number;
+  protoChannel: number;
+  name: string;
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  hue: number;
+  motionEnable: boolean;
+  frameRate: number;
+  resolution: number;
+  bitrateKbps: number;
+}
+
+export interface SettingsSnapshot {
+  device: {
+    dvrName: string;
+    dvrId: string;
+    videoStandard: string;
+    dvrTime: string;
+    diskOverwrite: boolean;
+  };
+  ntp: {
+    enable: boolean;
+    server: string;
+    interval: number;
+    tzHour: number;
+    tzMinute: number;
+  };
+  network: {
+    dhcpEnable: boolean;
+    httpPort: number;
+    cmdPort: number;
+    dataPort: number;
+    mobilePort: number;
+  };
+  channels: ChannelSettings[];
+}
+
+export interface HassLike {
+  fetchWithAuth: (path: string, init?: RequestInit) => Promise<Response>;
+  user?: {
+    name?: string;
+  };
+  themes?: {
+    darkMode?: boolean;
+    theme?: string;
+  };
+}
+
+let haProvider: (() => HassLike | null) | null = null;
+
+export function configureHaTransport(provider: (() => HassLike | null) | null): void {
+  haProvider = provider;
+}
+
+export function isHaMode(): boolean {
+  return haProvider !== null;
+}
+
+async function reqFetch(apiSubPath: string, init?: RequestInit): Promise<Response> {
+  const hass = haProvider?.();
+  if (hass) {
+    return hass.fetchWithAuth(`/api/life_dvr${apiSubPath}`, init);
+  }
+  return fetch(`api${apiSubPath}`, {
+    credentials: "same-origin",
+    ...init,
+  });
+}
+
+async function reqJSON<T>(apiSubPath: string, init?: RequestInit): Promise<T> {
+  const res = await reqFetch(apiSubPath, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+  });
+  if (res.status === 401) {
+    throw new Error("UNAUTHORIZED");
+  }
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : {};
+  if (!res.ok) {
+    throw new Error(data.error || `HTTP ${res.status}`);
+  }
+  return data as T;
+}
+
+async function signHaPath(haPath: string, signal?: AbortSignal): Promise<string> {
+  const res = await reqJSON<{ url: string }>("/sign", {
+    method: "POST",
+    body: JSON.stringify({ path: haPath }),
+    signal,
+  });
+  return res.url;
+}
+
+export const api = {
+  me: () => reqJSON<{ user: string; expiresAt: string }>("/auth/me"),
+  login: (username: string, password: string) =>
+    reqJSON<{ user: string; token: string; expiresAt: string }>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
+  logout: () => reqJSON<{ ok: boolean }>("/auth/logout", { method: "POST" }),
+  systemStatus: () => reqJSON<SystemStatus>("/system/status"),
+  channels: () => reqJSON<{ channels: ChannelInfo[] }>("/channels"),
+  playbackDates: (channel: number, refresh = false) =>
+    reqJSON<RecordingDateRange>(
+      `/playback/dates?channel=${channel}${refresh ? "&refresh=1" : ""}`
+    ),
+  playbackFiles: (channel: number, date: string) =>
+    reqJSON<{ channel: number; date: string; files: RecordingFile[] }>(
+      `/playback/files?channel=${channel}&date=${encodeURIComponent(date)}`
+    ),
+  settings: () => reqJSON<SettingsSnapshot>("/settings"),
+  async negotiateWebRTC(channel: number, sdpOffer: string, signal?: AbortSignal): Promise<string> {
+    const res = await reqFetch(`/live/${channel}/webrtc`, {
+      method: "POST",
+      headers: { "Content-Type": "application/sdp" },
+      body: sdpOffer,
+      signal,
+    });
+    if (res.status === 401) {
+      throw new Error("UNAUTHORIZED");
+    }
+    const text = await res.text();
+    if (!res.ok) {
+      throw new Error(text || `WebRTC signaling failed (${res.status})`);
+    }
+    return text;
+  },
+  resolveLiveStreamUrl: (channel: number, signal?: AbortSignal) => {
+    if (isHaMode()) {
+      return signHaPath(`/api/life_dvr/live/${channel}/stream.mp4`, signal);
+    }
+    return Promise.resolve(`api/live/${channel}/stream.mp4`);
+  },
+  fetchLiveStream: (channel: number, signal?: AbortSignal) => {
+    return reqFetch(`/live/${channel}/stream.mp4`, { signal });
+  },
+  resolveLiveSnapshotUrl: (channel: number, signal?: AbortSignal) => {
+    if (isHaMode()) {
+      return signHaPath(`/api/life_dvr/live/${channel}/snapshot`, signal);
+    }
+    return Promise.resolve(`api/live/${channel}/snapshot?t=${Date.now()}`);
+  },
+  fetchPlaybackStream: (
+    channel: number,
+    start: number,
+    stop: number,
+    seek: number,
+    signal?: AbortSignal
+  ) => {
+    if (isHaMode()) {
+      return reqFetch(`/playback/stream/${channel}/${start}/${stop}/${seek}`, { signal });
+    }
+    return reqFetch(
+      `/playback/stream?channel=${channel}&start=${start}&stop=${stop}&seek=${seek}`,
+      { signal }
+    );
+  },
+  resolvePlaybackStreamUrl: (
+    channel: number,
+    start: number,
+    stop: number,
+    seek: number,
+    signal?: AbortSignal
+  ) => {
+    if (isHaMode()) {
+      return signHaPath(
+        `/api/life_dvr/playback/stream/${channel}/${start}/${stop}/${seek}`,
+        signal
+      );
+    }
+    return Promise.resolve(
+      `api/playback/stream?channel=${channel}&start=${start}&stop=${stop}&seek=${seek}`
+    );
+  },
+  resolvePlaybackDownloadUrl: (
+    channel: number,
+    start: number,
+    stop: number,
+    signal?: AbortSignal
+  ) => {
+    if (isHaMode()) {
+      return signHaPath(`/api/life_dvr/playback/download/${channel}/${start}/${stop}`, signal);
+    }
+    return Promise.resolve(
+      `api/playback/download?channel=${channel}&start=${start}&stop=${stop}`
+    );
+  },
+};
+
+export function formatUtcTime(epochSec: number): string {
+  return new Date(epochSec * 1000).toLocaleTimeString("it-IT", {
+    timeZone: "UTC",
+    hour12: false,
+  });
+}
+
+export function formatMb(bytes: number): string {
+  if (bytes <= 0) return "0 MB";
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}

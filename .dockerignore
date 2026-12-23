@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+!.env.example
+frontend/node_modules
+frontend/dist
+frontend/tsconfig.tsbuildinfo
+custom_components
+captures
+*.log

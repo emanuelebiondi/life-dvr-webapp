@@ -1,0 +1,46 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Life DVR",
+        "description": "Enter the URL and credentials of the life-dvr-webapp container.",
+        "data": {
+          "url": "Backend URL",
+          "username": "Username",
+          "password": "Password",
+          "sidebar_title": "Sidebar Title",
+          "sidebar_icon": "Sidebar Icon",
+          "require_admin": "Restrict panel to admin users"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach Life DVR backend at this URL",
+      "invalid_auth": "Invalid username or password",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "single_instance_allowed": "Only a single Life DVR configuration is allowed."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configure Life DVR",
+        "data": {
+          "url": "Backend URL",
+          "username": "Username",
+          "password": "Password",
+          "sidebar_title": "Sidebar Title",
+          "sidebar_icon": "Sidebar Icon",
+          "require_admin": "Restrict panel to admin users"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach Life DVR backend at this URL",
+      "invalid_auth": "Invalid username or password",
+      "unknown": "Unexpected error"
+    }
+  }
+}

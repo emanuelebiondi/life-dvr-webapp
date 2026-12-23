@@ -1,0 +1,48 @@
+services:
+  webapp:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: local/life-dvr-webapp
+    container_name: life-dvr-webapp
+    restart: unless-stopped
+    stop_grace_period: 10s
+    env_file:
+      - .env
+    ports:
+      - "${APP_PORT:-8080}:8080"
+      - "${GO2RTC_BIND_IP:-127.0.0.1}:${GO2RTC_API_PORT:-1984}:1984"
+      - "${GO2RTC_BIND_IP:-127.0.0.1}:${GO2RTC_RTSP_PORT:-8554}:8554"
+      - "8555:8555/tcp"
+      - "8555:8555/udp"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  go2rtc:
+    image: alexxit/go2rtc:latest
+    container_name: life-dvr-go2rtc
+    network_mode: "service:webapp"
+    restart: unless-stopped
+    stop_grace_period: 10s
+    depends_on:
+      webapp:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - DVR_HUB_BIND=${DVR_HUB_BIND:-127.0.0.1}
+      - GO2RTC_API_LISTEN=${GO2RTC_API_LISTEN:-:1984}
+      - GO2RTC_RTSP_LISTEN=${GO2RTC_RTSP_LISTEN:-:8554}
+      - WEBRTC_LAN_IP=${WEBRTC_LAN_IP:-127.0.0.1}
+    volumes:
+      - ./go2rtc/go2rtc.yaml:/config/go2rtc.yaml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:1984/api/streams >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

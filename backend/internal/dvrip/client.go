@@ -1,0 +1,1639 @@
+package dvrip
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"log"
+	"net"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/emanuelebiondi/life-dvr-webapp/backend/internal/config"
+)
+
+const (
+	mediaAckEvery    = 250 * time.Millisecond
+	mediaAckTimeout  = 25 * time.Millisecond
+	mediaReadTimeout = 5 * time.Second
+	mediaStallAfter  = 15 * time.Second
+)
+
+// ChannelInfo describes one DVR channel configured on the hub.
+type ChannelInfo struct {
+	UserChannel  int    `json:"userChannel"`
+	ProtoChannel int    `json:"protoChannel"`
+	Name         string `json:"name"`
+	StreamID     string `json:"streamId"`
+	RecordMask   int    `json:"recordMask"`
+}
+
+// RecordingFile describes one recording segment returned by find_file.
+type RecordingFile struct {
+	StartTime int64  `json:"startTime"`
+	StopTime  int64  `json:"stopTime"`
+	Size      int64  `json:"size"`
+	Type      int    `json:"type"`
+	FileName  string `json:"fileName"`
+}
+
+// RecordingDateRange describes available recording days for a channel.
+type RecordingDateRange struct {
+	Channel int      `json:"channel"`
+	MinDate string   `json:"minDate,omitempty"`
+	MaxDate string   `json:"maxDate,omitempty"`
+	Dates   []string `json:"dates"`
+}
+
+type cachedDates struct {
+	expiresAt time.Time
+	result    *RecordingDateRange
+}
+
+// SystemStatus contains general DVR status & storage info.
+type SystemStatus struct {
+	Connected    bool          `json:"connected"`
+	LastError    string        `json:"lastError,omitempty"`
+	BoardName    string        `json:"boardName,omitempty"`
+	Firmware     string        `json:"firmware,omitempty"`
+	DVRName      string        `json:"dvrName,omitempty"`
+	DVRTime      string        `json:"dvrTime,omitempty"`
+	AnalogChCnt  int           `json:"analogChannels"`
+	DiskTotalMB  int64         `json:"diskTotalMb"`
+	DiskFreeMB   int64         `json:"diskFreeMb"`
+	DiskModel    string        `json:"diskModel,omitempty"`
+	Channels     []ChannelInfo `json:"channels"`
+}
+
+// SettingsSnapshot holds read-only configuration fetched from the DVR.
+type SettingsSnapshot struct {
+	Device struct {
+		DVRName       string `json:"dvrName"`
+		DVRID         string `json:"dvrId"`
+		VideoStandard string `json:"videoStandard"`
+		DVRTime       string `json:"dvrTime"`
+		Overwrite     bool   `json:"diskOverwrite"`
+	} `json:"device"`
+	NTP struct {
+		Enable   bool   `json:"enable"`
+		Server   string `json:"server"`
+		Interval int    `json:"interval"`
+		TzHour   int    `json:"tzHour"`
+		TzMinute int    `json:"tzMinute"`
+	} `json:"ntp"`
+	Network struct {
+		DHCPEnable bool   `json:"dhcpEnable"`
+		HTTPPort   int    `json:"httpPort"`
+		CmdPort    int    `json:"cmdPort"`
+		DataPort   int    `json:"dataPort"`
+		MobilePort int    `json:"mobilePort"`
+	} `json:"network"`
+	Channels []ChannelSettings `json:"channels"`
+}
+
+// ChannelSettings describes per-channel basic + recording config.
+type ChannelSettings struct {
+	UserChannel  int    `json:"userChannel"`
+	ProtoChannel int    `json:"protoChannel"`
+	Name         string `json:"name"`
+	Brightness   int    `json:"brightness"`
+	Contrast     int    `json:"contrast"`
+	Saturation   int    `json:"saturation"`
+	Hue          int    `json:"hue"`
+	MotionEnable bool   `json:"motionEnable"`
+	FrameRate    int    `json:"frameRate"`
+	Resolution   int    `json:"resolution"`
+	BitrateKbps  int    `json:"bitrateKbps"`
+}
+
+// PlaybackFrame represents one parsed video frame from a playback stream.
+type PlaybackFrame struct {
+	TimestampSec  uint32
+	TimestampUSec uint32
+	IsKeyframe    bool
+	AnnexB        []byte
+}
+
+type cmdKey struct {
+	cmd uint32
+	seq uint32
+}
+
+// Client manages a persistent DVR session (hub live streams + command RPC + on-demand playback).
+type Client struct {
+	cfg      config.Config
+	logger   *log.Logger
+	mappings []HubChannel
+
+	cmdMu        sync.Mutex
+	cmdConn      net.Conn
+	dataMu       sync.Mutex
+	dataConn     net.Conn
+	dataReader   *bufio.Reader
+	ackMu        sync.Mutex
+	lastMediaAck map[uint32]time.Time
+
+	pendingMu sync.Mutex
+	pending   map[cmdKey]chan *Frame
+
+	reqCounter atomic.Uint32
+
+	pbMu         sync.Mutex
+	activePbSlot *playbackSlot
+	pbCmdMu      sync.Mutex
+
+	findMu      sync.Mutex
+	datesMu     sync.Mutex
+	datesScanMu sync.Mutex
+	datesCache  map[int]cachedDates
+
+	stateMu   sync.RWMutex
+	connected bool
+	lastErr   string
+	readyCh   chan struct{}
+}
+
+// NewClient validates hub mappings and constructs a unified DVR Client.
+func NewClient(cfg config.Config, logger *log.Logger) (*Client, error) {
+	mappings, err := ParseHubMappings(cfg.HubChannels, cfg.HubProtoOffset, cfg.HubPortBase, cfg.ChannelMap)
+	if err != nil {
+		return nil, err
+	}
+	c := &Client{
+		cfg:        cfg,
+		logger:     logger,
+		mappings:   mappings,
+		pending:    make(map[cmdKey]chan *Frame),
+		datesCache: make(map[int]cachedDates),
+		readyCh:    make(chan struct{}),
+	}
+	c.reqCounter.Store(0x5800)
+	return c, nil
+}
+
+// Mappings returns configured hub channel mappings.
+func (c *Client) Mappings() []HubChannel {
+	out := make([]HubChannel, len(c.mappings))
+	copy(out, c.mappings)
+	return out
+}
+
+// Run starts the persistent hub publisher and DVR session loop until ctx is canceled.
+func (c *Client) Run(ctx context.Context) error {
+	pubs, err := NewHubPublishers(ctx, c.cfg.HubBind, c.mappings, c.logger, c.cfg.Verbose)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		for _, p := range pubs {
+			p.Close()
+		}
+	}()
+
+	c.logger.Printf("dvr hub started: host=%s channels=%s bind=%s base_port=%d",
+		c.cfg.DVRHost, c.cfg.HubChannels, c.cfg.HubBind, c.cfg.HubPortBase)
+
+	for {
+		err := c.runOnce(ctx, pubs)
+		c.setDisconnected(err)
+		if err == nil || errors.Is(err, context.Canceled) {
+			return err
+		}
+		c.logger.Printf("dvr session ended: %v", err)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(c.cfg.Reconnect):
+		}
+	}
+}
+
+func (c *Client) setConnected() {
+	c.stateMu.Lock()
+	defer c.stateMu.Unlock()
+	c.connected = true
+	c.lastErr = ""
+	select {
+	case <-c.readyCh:
+	default:
+		close(c.readyCh)
+	}
+}
+
+func (c *Client) setDisconnected(err error) {
+	c.stateMu.Lock()
+	defer c.stateMu.Unlock()
+	c.connected = false
+	if err != nil {
+		c.lastErr = err.Error()
+	}
+	select {
+	case <-c.readyCh:
+		c.readyCh = make(chan struct{})
+	default:
+	}
+}
+
+// WaitReady waits briefly for the DVR command session to be authenticated.
+func (c *Client) WaitReady(ctx context.Context, timeout time.Duration) error {
+	c.stateMu.RLock()
+	if c.connected {
+		c.stateMu.RUnlock()
+		return nil
+	}
+	ch := c.readyCh
+	c.stateMu.RUnlock()
+
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-ch:
+		return nil
+	case <-timer.C:
+		return errors.New("dvr session not connected")
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (c *Client) isConnected() bool {
+	c.stateMu.RLock()
+	ok := c.connected
+	c.stateMu.RUnlock()
+	return ok
+}
+
+func (c *Client) closeStatefulCmd(seq, extra uint32) {
+	if !c.isConnected() {
+		return
+	}
+	stopCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	_, _ = c.sendCmdAndWait(stopCtx, seq, extra, "", 0)
+	cancel()
+}
+
+func (c *Client) runOnce(ctx context.Context, pubs map[uint32]*HubPublisher) error {
+	if err := c.connect(); err != nil {
+		return err
+	}
+	defer c.closeConnections()
+
+	if _, err := c.login(); err != nil {
+		return err
+	}
+
+	readErrCh := make(chan error, 1)
+	readCtx, cancelRead := context.WithCancel(ctx)
+	defer cancelRead()
+
+	go func() {
+		readErrCh <- c.cmdReadLoop(readCtx)
+	}()
+
+	if err := c.bootstrap(); err != nil {
+		return err
+	}
+
+	for _, m := range c.mappings {
+		if err := c.sendStreamChRequest(int(m.Proto)); err != nil {
+			return err
+		}
+	}
+
+	socketID, err := c.readSocketID()
+	if err != nil {
+		return err
+	}
+
+	for _, m := range c.mappings {
+		if err := c.openChannel(int(m.Proto), socketID); err != nil {
+			return err
+		}
+	}
+
+	c.setConnected()
+	c.logger.Printf("dvr session ready (socket_id=%d, channels=%d)", socketID, len(c.mappings))
+
+	keepDone := make(chan error, 1)
+	go func() {
+		keepDone <- c.keepAliveLoop(readCtx)
+	}()
+
+	streamErr := c.streamHubMedia(ctx, pubs)
+	cancelRead()
+	c.failAllPending()
+	<-readErrCh
+	<-keepDone
+	return streamErr
+}
+
+func (c *Client) connect() error {
+	dialer := net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}
+	cmdConn, err := dialer.Dial("tcp", net.JoinHostPort(c.cfg.DVRHost, strconv.Itoa(c.cfg.DVRCmdPort)))
+	if err != nil {
+		return fmt.Errorf("connect cmd: %w", err)
+	}
+	dataConn, err := dialer.Dial("tcp", net.JoinHostPort(c.cfg.DVRHost, strconv.Itoa(c.cfg.DVRDataPort)))
+	if err != nil {
+		_ = cmdConn.Close()
+		return fmt.Errorf("connect data: %w", err)
+	}
+
+	c.cmdMu.Lock()
+	c.cmdConn = cmdConn
+	c.cmdMu.Unlock()
+
+	c.dataMu.Lock()
+	c.dataConn = dataConn
+	c.dataReader = bufio.NewReaderSize(dataConn, 64*1024)
+	c.dataMu.Unlock()
+	return nil
+}
+
+func (c *Client) closeConnections() {
+	c.cmdMu.Lock()
+	if c.cmdConn != nil {
+		_ = c.cmdConn.Close()
+		c.cmdConn = nil
+	}
+	c.cmdMu.Unlock()
+
+	c.dataMu.Lock()
+	if c.dataConn != nil {
+		_ = c.dataConn.Close()
+		c.dataConn = nil
+	}
+	c.dataReader = nil
+	c.dataMu.Unlock()
+
+	c.failAllPending()
+}
+
+func (c *Client) failAllPending() {
+	c.pendingMu.Lock()
+	defer c.pendingMu.Unlock()
+	for k, ch := range c.pending {
+		close(ch)
+		delete(c.pending, k)
+	}
+}
+
+func (c *Client) writeCmd(buf []byte) error {
+	c.cmdMu.Lock()
+	defer c.cmdMu.Unlock()
+	if c.cmdConn == nil {
+		return net.ErrClosed
+	}
+	_ = c.cmdConn.SetWriteDeadline(time.Now().Add(3 * time.Second))
+	_, err := c.cmdConn.Write(buf)
+	return err
+}
+
+func (c *Client) writeDataWithDeadline(buf []byte, timeout time.Duration) error {
+	c.dataMu.Lock()
+	defer c.dataMu.Unlock()
+	if c.dataConn == nil {
+		return net.ErrClosed
+	}
+	_ = c.dataConn.SetWriteDeadline(time.Now().Add(timeout))
+	_, err := c.dataConn.Write(buf)
+	return err
+}
+
+func (c *Client) login() (*Frame, error) {
+	inner := fmt.Sprintf(`<login_request username="%s" password="%s" />`,
+		html.EscapeString(c.cfg.DVRUser), html.EscapeString(c.cfg.DVRPassword))
+	if err := c.writeCmd(BuildFrame(0x56F5, 100, 0, LoginSession, 0, WrapXML(inner))); err != nil {
+		return nil, err
+	}
+	c.cmdMu.Lock()
+	conn := c.cmdConn
+	c.cmdMu.Unlock()
+	if conn == nil {
+		return nil, net.ErrClosed
+	}
+	for {
+		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		f, err := ReadFrame(conn)
+		if err != nil {
+			return nil, fmt.Errorf("login recv: %w", err)
+		}
+		if f.Cmd == 0x56F5 {
+			return f, nil
+		}
+	}
+}
+
+func (c *Client) bootstrap() error {
+	seqs := []struct {
+		cmd   uint32
+		seq   uint32
+		extra uint32
+	}{
+		{0x56F6, 1100, 0x00},
+		{0x56F7, 1108, 0x01},
+		{0x56F8, 1201, 0x00},
+		{0x56F9, 1100, 0x00},
+		{0x56FA, 1024, 0xFF},
+		{0x56FB, 1010, 0x01},
+		{0x56FC, 1010, 0x02},
+		{0x56FD, 1010, 0x04},
+		{0x56FE, 1010, 0x08},
+		{0x56FF, 1010, 0x10},
+		{0x5700, 1010, 0x20},
+		{0x5701, 1010, 0x40},
+		{0x5702, 1010, 0x80},
+	}
+	for _, item := range seqs {
+		if err := c.writeCmd(BuildFrame(item.cmd, item.seq, 0, 0, item.extra, nil)); err != nil {
+			return err
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	for i := 0; i < 4; i++ {
+		if err := c.writeCmd(BuildFrame(KeepAliveCmd, KeepAliveSeq, 1, 0, 0, nil)); err != nil {
+			return err
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	return nil
+}
+
+func (c *Client) sendStreamChRequest(protoCh int) error {
+	base := uint32(0x5703 + protoCh*3)
+	if err := c.writeCmd(BuildFrame(base, 1108, 0, 0, 0, nil)); err != nil {
+		return err
+	}
+	time.Sleep(80 * time.Millisecond)
+	inner := fmt.Sprintf(`<stream_ch_request channel="%d" stream="%d" />`, protoCh, c.cfg.Stream)
+	if err := c.writeCmd(BuildFrame(base, 1201, 0, 0, 0, WrapXML(inner))); err != nil {
+		return err
+	}
+	time.Sleep(80 * time.Millisecond)
+	return nil
+}
+
+func (c *Client) readSocketID() (uint32, error) {
+	for {
+		_ = c.dataConn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		f, err := ReadFrame(c.dataReader)
+		if err != nil {
+			return 0, fmt.Errorf("data first frame: %w", err)
+		}
+		if len(f.Payload) == 4 {
+			socketID := LE32(f.Payload)
+			ack := BuildFrame(0, 800, 0, 0, 0, f.Payload)
+			if err := c.writeDataWithDeadline(ack, 3*time.Second); err != nil {
+				return 0, fmt.Errorf("media ack socket_id: %w", err)
+			}
+			return socketID, nil
+		}
+	}
+}
+
+func (c *Client) openChannel(protoCh int, socketID uint32) error {
+	extra := uint32(1 << protoCh)
+	base := uint32(0x5703 + protoCh*3)
+	openXML := fmt.Sprintf(`<open_channel_request socket="%d" channel="%d" stream="%d" />`, socketID, protoCh, c.cfg.Stream)
+	if err := c.writeCmd(BuildFrame(base+1, 200, 0, 0, extra, WrapXML(openXML))); err != nil {
+		return err
+	}
+	audioXML := fmt.Sprintf(`<open_audio_request socket="%d" channel="%d" stream="%d" />`, socketID, protoCh, c.cfg.Stream)
+	return c.writeCmd(BuildFrame(base+2, 1303, 0, 0, extra, WrapXML(audioXML)))
+}
+
+func (c *Client) cmdReadLoop(ctx context.Context) error {
+	for {
+		c.cmdMu.Lock()
+		conn := c.cmdConn
+		c.cmdMu.Unlock()
+		if conn == nil {
+			return net.ErrClosed
+		}
+		_ = conn.SetReadDeadline(time.Now().Add(time.Second))
+		f, err := ReadFrame(conn)
+		if err != nil {
+			var ne net.Error
+			if errors.As(err, &ne) && ne.Timeout() {
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				default:
+					continue
+				}
+			}
+			return err
+		}
+		if f.Cmd == KeepAliveCmd && f.Seq == KeepAliveSeq && f.Flag == 0 {
+			_ = c.writeCmd(BuildFrame(KeepAliveCmd, KeepAliveSeq, 1, 0, 0, nil))
+			continue
+		}
+		k := cmdKey{cmd: f.Cmd, seq: f.Seq}
+		c.pendingMu.Lock()
+		ch, ok := c.pending[k]
+		if ok {
+			delete(c.pending, k)
+		}
+		c.pendingMu.Unlock()
+		if ok {
+			ch <- f
+			continue
+		}
+		if c.cfg.Verbose && len(f.Payload) > 0 && bytes.Contains(f.Payload, []byte("<Message")) {
+			c.logger.Printf("cmd<- 0x%04x seq=%d %s", f.Cmd, f.Seq, CompactXML(f.Payload))
+		}
+	}
+}
+
+func (c *Client) keepAliveLoop(ctx context.Context) error {
+	t := time.NewTicker(c.cfg.KeepAlive)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-t.C:
+			if err := c.writeCmd(BuildFrame(KeepAliveCmd, KeepAliveSeq, 1, 0, 0, nil)); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func (c *Client) sendCmdAndWait(ctx context.Context, seq, extra uint32, xmlInner string, fixedCmd uint32) (*Frame, error) {
+	if err := c.WaitReady(ctx, 4*time.Second); err != nil {
+		return nil, err
+	}
+	cmd := fixedCmd
+	if cmd == 0 {
+		cmd = c.reqCounter.Add(1)
+	}
+	var payload []byte
+	if xmlInner != "" {
+		payload = WrapXML(xmlInner)
+	}
+	k := cmdKey{cmd: cmd, seq: seq}
+	ch := make(chan *Frame, 1)
+
+	c.pendingMu.Lock()
+	c.pending[k] = ch
+	c.pendingMu.Unlock()
+
+	if err := c.writeCmd(BuildFrame(cmd, seq, 0, 0, extra, payload)); err != nil {
+		c.pendingMu.Lock()
+		delete(c.pending, k)
+		c.pendingMu.Unlock()
+		return nil, err
+	}
+
+	timer := time.NewTimer(6 * time.Second)
+	defer timer.Stop()
+	select {
+	case f, ok := <-ch:
+		if !ok || f == nil {
+			return nil, errors.New("dvr connection closed during command")
+		}
+		return f, nil
+	case <-timer.C:
+		c.pendingMu.Lock()
+		delete(c.pending, k)
+		c.pendingMu.Unlock()
+		return nil, fmt.Errorf("timeout waiting reply cmd=0x%x seq=%d", cmd, seq)
+	case <-ctx.Done():
+		c.pendingMu.Lock()
+		delete(c.pending, k)
+		c.pendingMu.Unlock()
+		return nil, ctx.Err()
+	}
+}
+
+func (c *Client) streamHubMedia(ctx context.Context, pubs map[uint32]*HubPublisher) error {
+	pending := make([]byte, 0, 256*1024)
+	tmp := make([]byte, 64*1024)
+	synced := make(map[uint32]bool, len(pubs))
+	openFrame := make(map[uint32]bool, len(pubs))
+	bootCollect := make(map[uint32]bool, len(pubs))
+	lastParsedFrameAt := time.Now()
+
+	for {
+		c.dataMu.Lock()
+		conn := c.dataConn
+		reader := c.dataReader
+		c.dataMu.Unlock()
+		if conn == nil || reader == nil {
+			return net.ErrClosed
+		}
+		if err := conn.SetReadDeadline(time.Now().Add(mediaReadTimeout)); err != nil {
+			return err
+		}
+		n, err := reader.Read(tmp)
+		if n > 0 {
+			pending = append(pending, tmp[:n]...)
+			consumed, parsed := c.processHubMediaFrames(pending, pubs, synced, openFrame, bootCollect)
+			if parsed {
+				lastParsedFrameAt = time.Now()
+			}
+			if consumed > 0 {
+				pending = append(pending[:0], pending[consumed:]...)
+			}
+		}
+		if err != nil {
+			var ne net.Error
+			if errors.As(err, &ne) && ne.Timeout() {
+				if time.Since(lastParsedFrameAt) >= mediaStallAfter {
+					return fmt.Errorf("hub media stalled for %s", time.Since(lastParsedFrameAt).Round(time.Second))
+				}
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				default:
+					continue
+				}
+			}
+			return err
+		}
+	}
+}
+
+func (c *Client) processHubMediaFrames(pending []byte, pubs map[uint32]*HubPublisher, synced, openFrame, bootCollect map[uint32]bool) (int, bool) {
+	i := 0
+	parsedFrame := false
+	for i+MediaHeaderLen <= len(pending) {
+		if !bytes.Equal(pending[i:i+4], Magic) {
+			j := bytes.Index(pending[i+1:], Magic)
+			if j < 0 {
+				if len(pending) > 3 {
+					return len(pending) - 3, parsedFrame
+				}
+				return 0, parsedFrame
+			}
+			i += j + 1
+			continue
+		}
+		payloadLen := int(LE32(pending[i+40 : i+44]))
+		if payloadLen < 0 || payloadLen > 8*1024*1024 {
+			i++
+			continue
+		}
+		frameLen := MediaHeaderLen + payloadLen
+		if len(pending) < i+frameLen {
+			break
+		}
+		frameBytes := pending[i : i+frameLen]
+		cmd := LE32(frameBytes[4:8])
+		frameType := LE32(frameBytes[8:12])
+		payload := frameBytes[MediaHeaderLen:]
+		parsedFrame = true
+
+		c.maybeAckMedia(cmd)
+
+		pub, ok := pubs[cmd]
+		if !ok || (frameType != 0 && frameType != 1 && frameType != 2) || payloadLen == 0 {
+			i += frameLen
+			continue
+		}
+
+		if frameType == 2 {
+			if synced[cmd] && openFrame[cmd] {
+				if chunk := ContinuationChunk(payload); len(chunk) > 0 {
+					pub.Publish(chunk, false, bootCollect[cmd])
+				}
+			}
+			i += frameLen
+			continue
+		}
+
+		start := StartcodeOffset(payload)
+		if start < 0 || start >= len(payload) {
+			i += frameLen
+			continue
+		}
+		chunk := payload[start:]
+		if len(chunk) == 0 {
+			i += frameLen
+			continue
+		}
+
+		if !synced[cmd] {
+			if frameType != 0 || !IsKeyframeOrConfig(chunk) {
+				i += frameLen
+				continue
+			}
+			synced[cmd] = true
+			if c.cfg.Verbose {
+				c.logger.Printf("hub sync acquired user_ch=%d proto_ch=%d", pub.ch.User, pub.ch.Proto)
+			}
+		}
+
+		keyStart := frameType == 0 && IsKeyframeOrConfig(chunk)
+		if keyStart {
+			bootCollect[cmd] = true
+			pub.Publish(chunk, true, false)
+		} else {
+			bootCollect[cmd] = false
+			pub.Publish(chunk, false, false)
+		}
+		openFrame[cmd] = true
+		i += frameLen
+	}
+	return i, parsedFrame
+}
+
+func (c *Client) maybeAckMedia(cmd uint32) {
+	now := time.Now()
+	c.ackMu.Lock()
+	if c.lastMediaAck == nil {
+		c.lastMediaAck = make(map[uint32]time.Time)
+	}
+	last := c.lastMediaAck[cmd]
+	if !last.IsZero() && now.Sub(last) < mediaAckEvery {
+		c.ackMu.Unlock()
+		return
+	}
+	c.lastMediaAck[cmd] = now
+	c.ackMu.Unlock()
+	_ = c.writeDataWithDeadline(BuildFrame(cmd, 2, MediaAckFlag, MediaAckSession, 0, nil), mediaAckTimeout)
+}
+
+func (c *Client) openTempDataSocket(ctx context.Context) (net.Conn, uint32, error) {
+	dialer := net.Dialer{Timeout: 5 * time.Second}
+	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(c.cfg.DVRHost, strconv.Itoa(c.cfg.DVRDataPort)))
+	if err != nil {
+		return nil, 0, fmt.Errorf("open temp data socket: %w", err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	f, err := ReadFrame(conn)
+	if err != nil {
+		_ = conn.Close()
+		return nil, 0, fmt.Errorf("read temp socket_id: %w", err)
+	}
+	if f.Seq != 800 || len(f.Payload) != 4 {
+		_ = conn.Close()
+		return nil, 0, fmt.Errorf("unexpected temp data hello seq=%d len=%d", f.Seq, len(f.Payload))
+	}
+	return conn, LE32(f.Payload), nil
+}
+
+// ChannelProto looks up protocol channel for a 1-based user channel.
+func (c *Client) ChannelProto(userCh int) (int, bool) {
+	for _, m := range c.mappings {
+		if m.User == userCh {
+			return int(m.Proto), true
+		}
+	}
+	return 0, false
+}
+
+// GetChannels queries ch_basic_cfg (seq=1010) for configured channels.
+func (c *Client) GetChannels(ctx context.Context) ([]ChannelInfo, error) {
+	out := make([]ChannelInfo, 0, len(c.mappings))
+	for _, m := range c.mappings {
+		ch := ChannelInfo{
+			UserChannel:  m.User,
+			ProtoChannel: int(m.Proto),
+			Name:         fmt.Sprintf("Camera %d", m.User),
+			StreamID:     fmt.Sprintf("dvr_cam%d", m.User),
+		}
+		f, err := c.sendCmdAndWait(ctx, 1010, 1<<m.Proto, "", 0)
+		if err == nil && len(f.Payload) > 0 {
+			if cfg, perr := ParseChBasicCfg(f.Payload); perr == nil {
+				if strings.TrimSpace(cfg.Name) != "" {
+					ch.Name = strings.TrimSpace(cfg.Name)
+				}
+				ch.RecordMask = cfg.RecordMask
+			}
+		}
+		out = append(out, ch)
+	}
+	return out, nil
+}
+
+// GetSystemStatus reads dev_info + dev_cfg + channels.
+func (c *Client) GetSystemStatus(ctx context.Context) SystemStatus {
+	c.stateMu.RLock()
+	st := SystemStatus{
+		Connected: c.connected,
+		LastError: c.lastErr,
+	}
+	c.stateMu.RUnlock()
+
+	channels, _ := c.GetChannels(ctx)
+	st.Channels = channels
+
+	if !st.Connected {
+		return st
+	}
+	if f, err := c.sendCmdAndWait(ctx, 1100, 0, "", 0); err == nil && len(f.Payload) > 0 {
+		if info, perr := ParseDevInfo(f.Payload); perr == nil {
+			st.BoardName = info.BoardName
+			st.Firmware = info.SoftMainVer
+			st.AnalogChCnt = info.AnalogChCnt
+			st.DiskTotalMB = info.DiskTotalMB
+			st.DiskFreeMB = info.DiskFreeMB
+			st.DiskModel = info.DiskType
+		}
+	}
+	if f, err := c.sendCmdAndWait(ctx, 1000, 0, "", 0); err == nil && len(f.Payload) > 0 {
+		if dcfg, perr := ParseDevCfg(f.Payload); perr == nil {
+			st.DVRName = dcfg.DVRName
+			st.DVRTime = dcfg.FormattedTime()
+		}
+	}
+	return st
+}
+
+// GetSettings reads non-secret DVR and per-channel settings.
+func (c *Client) GetSettings(ctx context.Context) (*SettingsSnapshot, error) {
+	snap := &SettingsSnapshot{}
+	if f, err := c.sendCmdAndWait(ctx, 1000, 0, "", 0); err == nil && len(f.Payload) > 0 {
+		if d, perr := ParseDevCfg(f.Payload); perr == nil {
+			snap.Device.DVRName = d.DVRName
+			snap.Device.DVRID = d.DVRID
+			snap.Device.VideoStandard = d.VideoStandard
+			snap.Device.DVRTime = d.FormattedTime()
+		}
+	}
+	if f, err := c.sendCmdAndWait(ctx, 1006, 0, "", 0); err == nil && len(f.Payload) > 0 {
+		snap.Device.Overwrite = bytes.Contains(f.Payload, []byte(`overwrite="1"`))
+	}
+	if f, err := c.sendCmdAndWait(ctx, 1004, 0, "", 0); err == nil && len(f.Payload) > 0 {
+		if n, perr := ParseNTPCfg(f.Payload); perr == nil {
+			snap.NTP.Enable = n.Enable == 1
+			snap.NTP.Server = n.Server
+			snap.NTP.Interval = n.Interval
+			snap.NTP.TzHour = n.TzHour
+			snap.NTP.TzMinute = n.TzMinute
+		}
+	}
+	if f, err := c.sendCmdAndWait(ctx, 1020, 0, "", 0); err == nil && len(f.Payload) > 0 {
+		if netCfg, perr := ParseNetBasicCfg(f.Payload); perr == nil {
+			snap.Network.DHCPEnable = netCfg.DHCPEnable == 1
+			snap.Network.HTTPPort = netCfg.HTTPPort
+			snap.Network.CmdPort = netCfg.CmdPort
+			snap.Network.DataPort = netCfg.DataPort
+			snap.Network.MobilePort = netCfg.MobilePort
+		}
+	}
+	for _, m := range c.mappings {
+		cs := ChannelSettings{
+			UserChannel:  m.User,
+			ProtoChannel: int(m.Proto),
+			Name:         fmt.Sprintf("Camera %d", m.User),
+		}
+		if f, err := c.sendCmdAndWait(ctx, 1010, 1<<m.Proto, "", 0); err == nil && len(f.Payload) > 0 {
+			if basic, perr := ParseChBasicCfg(f.Payload); perr == nil {
+				if strings.TrimSpace(basic.Name) != "" {
+					cs.Name = strings.TrimSpace(basic.Name)
+				}
+				cs.Brightness = basic.Brightness
+				cs.Contrast = basic.Contrast
+				cs.Saturation = basic.Saturation
+				cs.Hue = basic.Hue
+				cs.MotionEnable = basic.MotionEnable == 1
+			}
+		}
+		if f, err := c.sendCmdAndWait(ctx, 1016, 1<<m.Proto, "", 0); err == nil && len(f.Payload) > 0 {
+			if q, perr := ParseRecQltyCfg(f.Payload); perr == nil {
+				cs.FrameRate = q.FrameRate
+				cs.Resolution = q.Resolution
+				cs.BitrateKbps = q.Bitrate
+			}
+		}
+		snap.Channels = append(snap.Channels, cs)
+	}
+	return snap, nil
+}
+
+func checkCmdStatus(f *Frame, op string) error {
+	if f != nil && f.Rsv != 0 {
+		if f.Rsv == 1000 {
+			return fmt.Errorf("%s rejected by DVR (code=1000: check DVR_USER playback/search permissions)", op)
+		}
+		return fmt.Errorf("%s rejected by DVR (code=%d)", op, f.Rsv)
+	}
+	return nil
+}
+
+// openFindSession serializes seq=700/701/702 file queries on the DVR.
+func (c *Client) openFindSession(ctx context.Context, protoCh int, startTS, stopTS int64) (net.Conn, func(), error) {
+	c.findMu.Lock()
+
+	var ds net.Conn
+	for attempt := 0; attempt < 2; attempt++ {
+		var sockID uint32
+		var err error
+		ds, sockID, err = c.openTempDataSocket(ctx)
+		if err != nil {
+			c.findMu.Unlock()
+			return nil, nil, err
+		}
+
+		inner := fmt.Sprintf(`<start_find_file_request file_type="-1" socket="%d" start_time="%d" stop_time="%d" />`,
+			sockID, startTS, stopTS)
+		f, err := c.sendCmdAndWait(ctx, 700, 1<<protoCh, inner, 0)
+		if err != nil {
+			_ = ds.Close()
+			c.closeStatefulCmd(702, 0)
+			c.findMu.Unlock()
+			return nil, nil, err
+		}
+		if f != nil && f.Rsv == 0xffffffff && attempt == 0 && ctx.Err() == nil {
+			_ = ds.Close()
+			c.closeStatefulCmd(702, 0)
+			continue
+		}
+		if serr := checkCmdStatus(f, "start_find_file"); serr != nil {
+			_ = ds.Close()
+			c.findMu.Unlock()
+			return nil, nil, serr
+		}
+		break
+	}
+
+	var once sync.Once
+	cleanup := func() {
+		once.Do(func() {
+			c.closeStatefulCmd(702, 0)
+			_ = ds.Close()
+			c.findMu.Unlock()
+		})
+	}
+	return ds, cleanup, nil
+}
+
+// FindFiles queries recordings on protoCh in [startTS, stopTS] using seq=700/701/702.
+func (c *Client) FindFiles(ctx context.Context, protoCh int, startTS, stopTS int64) ([]RecordingFile, error) {
+	ds, cleanup, err := c.openFindSession(ctx, protoCh, startTS, stopTS)
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
+
+	reqPayload := make([]byte, 8)
+	copy(reqPayload[0:4], []byte{50, 0, 0, 0})
+	copy(reqPayload[4:8], []byte{0x40, 0x38, 0, 0}) // 14400
+
+	var results []RecordingFile
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		_ = ds.SetWriteDeadline(time.Now().Add(3 * time.Second))
+		if _, err := ds.Write(BuildFrame(0, 701, 0, 0, 0, reqPayload)); err != nil {
+			return nil, fmt.Errorf("find_file req write: %w", err)
+		}
+		_ = ds.SetReadDeadline(time.Now().Add(12 * time.Second))
+		f, err := ReadFrame(ds)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			return nil, fmt.Errorf("find_file reply read: %w", err)
+		}
+		if f.Seq != 701 {
+			continue
+		}
+		if len(f.Payload) == 0 {
+			break
+		}
+		batch, err := ParseFileRecordset(f.Payload)
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, batch...)
+		if f.Rsv == 0xffffffff {
+			break
+		}
+	}
+	return results, nil
+}
+
+// HasRecordingsOnDay probes whether protoCh has at least one recording in [startTS, stopTS].
+func (c *Client) HasRecordingsOnDay(ctx context.Context, protoCh int, startTS, stopTS int64) (bool, error) {
+	ds, cleanup, err := c.openFindSession(ctx, protoCh, startTS, stopTS)
+	if err != nil {
+		return false, err
+	}
+	defer cleanup()
+
+	reqPayload := []byte{1, 0, 0, 0, 0x00, 0x04, 0x00, 0x00} // entry_cnt=1, buf_len=1024
+	_ = ds.SetWriteDeadline(time.Now().Add(3 * time.Second))
+	if _, err := ds.Write(BuildFrame(0, 701, 0, 0, 0, reqPayload)); err != nil {
+		return false, fmt.Errorf("has_rec write: %w", err)
+	}
+	_ = ds.SetReadDeadline(time.Now().Add(6 * time.Second))
+	f, err := ReadFrame(ds)
+	if err != nil {
+		if errors.Is(err, io.EOF) {
+			return false, nil
+		}
+		return false, fmt.Errorf("has_rec read: %w", err)
+	}
+	if len(f.Payload) == 0 {
+		return false, nil
+	}
+	items, perr := ParseFileRecordset(f.Payload)
+	if perr != nil {
+		return bytes.Contains(f.Payload, []byte("<id0 ")), nil
+	}
+	return len(items) > 0, nil
+}
+
+// FindAvailableDates scans recent days backwards to discover available recording dates and bounds.
+func (c *Client) FindAvailableDates(ctx context.Context, userCh, protoCh int, forceRefresh bool) (*RecordingDateRange, error) {
+	c.datesScanMu.Lock()
+	defer c.datesScanMu.Unlock()
+
+	c.datesMu.Lock()
+	if !forceRefresh {
+		if entry, ok := c.datesCache[protoCh]; ok && time.Now().Before(entry.expiresAt) {
+			res := *entry.result
+			res.Dates = append([]string(nil), entry.result.Dates...)
+			c.datesMu.Unlock()
+			return &res, nil
+		}
+	}
+	c.datesMu.Unlock()
+
+	anchor := time.Now().UTC()
+	if f, err := c.sendCmdAndWait(ctx, 1000, 0, "", 0); err == nil && len(f.Payload) > 0 {
+		if dcfg, perr := ParseDevCfg(f.Payload); perr == nil {
+			dvrDay := time.Date(dcfg.Year, time.Month(dcfg.Month+1), dcfg.Day, 0, 0, 0, 0, time.UTC)
+			if dvrDay.After(anchor) {
+				anchor = dvrDay
+			}
+		}
+	}
+	anchor = time.Date(anchor.Year(), anchor.Month(), anchor.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1)
+
+	const maxLookback = 35
+	const stopAfterEmptyStreak = 7
+	var found []string
+	emptyStreak := 0
+
+	for i := 0; i < maxLookback; i++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		day := anchor.AddDate(0, 0, -i)
+		startTS := day.Unix()
+		stopTS := startTS + 86399
+		has, err := c.HasRecordingsOnDay(ctx, protoCh, startTS, stopTS)
+		if err != nil {
+			return nil, err
+		}
+		if has {
+			found = append(found, day.Format("2006-01-02"))
+			emptyStreak = 0
+		} else if len(found) > 0 {
+			emptyStreak++
+			if emptyStreak >= stopAfterEmptyStreak {
+				break
+			}
+		}
+	}
+
+	sort.Strings(found)
+	out := &RecordingDateRange{
+		Channel: userCh,
+		Dates:   found,
+	}
+	if len(found) > 0 {
+		out.MinDate = found[0]
+		out.MaxDate = found[len(found)-1]
+	}
+
+	c.datesMu.Lock()
+	c.datesCache[protoCh] = cachedDates{
+		expiresAt: time.Now().Add(5 * time.Minute),
+		result:    out,
+	}
+	c.datesMu.Unlock()
+
+	copyOut := *out
+	copyOut.Dates = append([]string(nil), out.Dates...)
+	return &copyOut, nil
+}
+
+type playbackSlot struct {
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+// AcquirePlaybackSlot claims the DVR's global exclusive playback slot (preempting
+// any active stream on any channel) and waits for its seq=302 teardown before returning.
+func (c *Client) AcquirePlaybackSlot(ctx context.Context, _ int, abortFn context.CancelFunc) (func(), error) {
+	if abortFn == nil {
+		abortFn = func() {}
+	}
+	cur := &playbackSlot{
+		cancel: abortFn,
+		done:   make(chan struct{}),
+	}
+
+	c.pbMu.Lock()
+	prev := c.activePbSlot
+	c.activePbSlot = cur
+	if prev != nil {
+		prev.cancel()
+	}
+	c.pbMu.Unlock()
+
+	if prev != nil {
+		<-prev.done
+	}
+
+	if err := ctx.Err(); err != nil {
+		c.pbMu.Lock()
+		if c.activePbSlot == cur {
+			c.activePbSlot = nil
+		}
+		c.pbMu.Unlock()
+		close(cur.done)
+		return nil, err
+	}
+
+	var once sync.Once
+	release := func() {
+		once.Do(func() {
+			c.pbMu.Lock()
+			if c.activePbSlot == cur {
+				c.activePbSlot = nil
+			}
+			c.pbMu.Unlock()
+			close(cur.done)
+		})
+	}
+	return release, nil
+}
+
+// StreamPlayback opens a DVR playback session and delivers Annex-B H.264 frames via onFrame.
+func (c *Client) StreamPlayback(ctx context.Context, protoCh int, startTS, stopTS, seekTS int64, onFrame func(PlaybackFrame) error) error {
+	if seekTS < startTS {
+		seekTS = startTS
+	}
+	extraMask := uint32(1 << protoCh)
+
+	c.pbCmdMu.Lock()
+	var ds net.Conn
+	for attempt := 0; attempt < 2; attempt++ {
+		var sockID uint32
+		var err error
+		ds, sockID, err = c.openTempDataSocket(ctx)
+		if err != nil {
+			c.pbCmdMu.Unlock()
+			return err
+		}
+		startXML := fmt.Sprintf(`<start_playback_request socket="%d" start_time="%d" stop_time="%d" />`, sockID, startTS, stopTS)
+		f, err := c.sendCmdAndWait(ctx, 300, extraMask, startXML, 0)
+		if err != nil {
+			_ = ds.Close()
+			c.closeStatefulCmd(302, extraMask)
+			c.pbCmdMu.Unlock()
+			return err
+		}
+		if f != nil && f.Rsv == 0xffffffff && attempt == 0 && ctx.Err() == nil {
+			_ = ds.Close()
+			c.closeStatefulCmd(302, 0)
+			continue
+		}
+		if serr := checkCmdStatus(f, "start_playback"); serr != nil {
+			_ = ds.Close()
+			c.pbCmdMu.Unlock()
+			return serr
+		}
+		seekXML := fmt.Sprintf(`<playback_seek_request time="%d" />`, seekTS)
+		if f, err := c.sendCmdAndWait(ctx, 301, extraMask, seekXML, 2); err != nil {
+			_ = ds.Close()
+			c.closeStatefulCmd(302, extraMask)
+			c.pbCmdMu.Unlock()
+			return err
+		} else if serr := checkCmdStatus(f, "playback_seek"); serr != nil {
+			_ = ds.Close()
+			c.closeStatefulCmd(302, extraMask)
+			c.pbCmdMu.Unlock()
+			return serr
+		}
+		break
+	}
+	c.pbCmdMu.Unlock()
+
+	doneReading := make(chan struct{})
+	defer close(doneReading)
+	go func() {
+		select {
+		case <-ctx.Done():
+			_ = ds.Close()
+		case <-doneReading:
+		}
+	}()
+	defer ds.Close()
+	defer c.closeStatefulCmd(302, extraMask)
+
+	pullFrame := BuildFrame(0, 303, 0, 0, extraMask, []byte{3, 0, 0, 0})
+	_ = ds.SetWriteDeadline(time.Now().Add(2 * time.Second))
+	if _, err := ds.Write(pullFrame); err != nil {
+		return fmt.Errorf("playback pull init: %w", err)
+	}
+
+	const rawPullEvery = 8
+	const readTimeout = 600 * time.Millisecond
+	const maxIdleTimeouts = 10
+
+	pending := make([]byte, 0, 256*1024)
+	tmp := make([]byte, 64*1024)
+	rawSincePull := 0
+	rawFrames := 0
+	sentFrames := 0
+	var lastTSSec uint32
+	synced := false
+	idleTimeouts := 0
+	exitReason := "unknown"
+
+	defer func() {
+		if ctx.Err() == nil && (sentFrames < 50 || exitReason != "past_stop_ts") {
+			c.logger.Printf("playback finished: proto_ch=%d seek=%d stop=%d raw=%d sent=%d last_ts=%d reason=%s",
+				protoCh, seekTS, stopTS, rawFrames, sentFrames, lastTSSec, exitReason)
+		}
+	}()
+
+	for {
+		if err := ctx.Err(); err != nil {
+			exitReason = "ctx_canceled"
+			return err
+		}
+		_ = ds.SetReadDeadline(time.Now().Add(readTimeout))
+		n, err := ds.Read(tmp)
+		if n > 0 {
+			idleTimeouts = 0
+			pending = append(pending, tmp[:n]...)
+			i := 0
+			for i+HeaderLen <= len(pending) {
+				if !bytes.Equal(pending[i:i+4], Magic) {
+					j := bytes.Index(pending[i+1:], Magic)
+					if j < 0 {
+						if len(pending) > 3 {
+							i = len(pending) - 3
+						}
+						break
+					}
+					i += j + 1
+					continue
+				}
+				seq := LE32(pending[i+8 : i+12])
+				if seq != 0 && seq != 1 {
+					hdr32Len := int(LE32(pending[i+28 : i+32]))
+					if hdr32Len < 0 || hdr32Len > 1024*1024 {
+						i++
+						continue
+					}
+					if i+HeaderLen+hdr32Len > len(pending) {
+						break
+					}
+					i += HeaderLen + hdr32Len
+					continue
+				}
+				if i+MediaHeaderLen > len(pending) {
+					break
+				}
+				tsSec := LE32(pending[i+32 : i+36])
+				tsUSec := LE32(pending[i+36 : i+40])
+				plen := int(LE32(pending[i+40 : i+44]))
+				if plen < 0 || plen > 8*1024*1024 {
+					i++
+					continue
+				}
+				frameLen := MediaHeaderLen + plen
+				if i+frameLen > len(pending) {
+					break
+				}
+				payload := pending[i+MediaHeaderLen : i+frameLen]
+				i += frameLen
+
+				rawFrames++
+				rawSincePull++
+				lastTSSec = tsSec
+				if rawSincePull >= rawPullEvery {
+					_ = ds.SetWriteDeadline(time.Now().Add(2 * time.Second))
+					if _, werr := ds.Write(pullFrame); werr != nil {
+						if ctx.Err() != nil {
+							return ctx.Err()
+						}
+						exitReason = "pull_write_err"
+						return werr
+					}
+					rawSincePull = 0
+				}
+
+				if plen == 0 {
+					continue
+				}
+				startOff := StartcodeOffset(payload)
+				if startOff < 0 || startOff >= len(payload) {
+					continue
+				}
+				annexB := payload[startOff:]
+				isKey := seq == 0 && IsKeyframeOrConfig(annexB)
+				if !synced {
+					if !isKey {
+						continue
+					}
+					synced = true
+				}
+				if stopTS > 0 && int64(tsSec) > stopTS+2 {
+					exitReason = "past_stop_ts"
+					return nil
+				}
+				if cbErr := onFrame(PlaybackFrame{
+					TimestampSec:  tsSec,
+					TimestampUSec: tsUSec,
+					IsKeyframe:    isKey,
+					AnnexB:        annexB,
+				}); cbErr != nil {
+					exitReason = "callback_err"
+					return cbErr
+				}
+				sentFrames++
+			}
+			if i > 0 {
+				pending = append(pending[:0], pending[i:]...)
+			}
+		}
+		if err != nil {
+			if ctx.Err() != nil {
+				exitReason = "ctx_canceled"
+				return ctx.Err()
+			}
+			if errors.Is(err, io.EOF) {
+				exitReason = "dvr_eof"
+				return nil
+			}
+			var ne net.Error
+			if errors.As(err, &ne) && ne.Timeout() {
+				idleTimeouts++
+				if idleTimeouts >= maxIdleTimeouts {
+					exitReason = "idle_timeout"
+					return nil
+				}
+				_ = ds.SetWriteDeadline(time.Now().Add(2 * time.Second))
+				if _, werr := ds.Write(pullFrame); werr != nil {
+					if ctx.Err() != nil {
+						return ctx.Err()
+					}
+					exitReason = "pull_retry_err"
+					return werr
+				}
+				rawSincePull = 0
+				continue
+			}
+			exitReason = err.Error()
+			return err
+		}
+	}
+}
+
+// --- XML Response Parsers ---
+
+type xmlEnvelope struct {
+	Header struct {
+		DevInfo       *xmlDevInfo       `xml:"dev_info"`
+		DevCfg        *xmlDevCfg        `xml:"dev_cfg"`
+		NTPCfg        *xmlNTPCfg        `xml:"ntp_cfg"`
+		NetBasicCfg   *xmlNetBasicCfg   `xml:"net_basic_cfg"`
+		ChBasicCfg    *xmlChBasicCfg    `xml:"ch_basic_cfg"`
+		RecQltyCfg    *xmlRecQltyCfg    `xml:"rec_qlty_cfg"`
+		FileRecordset *xmlFileRecordset `xml:"file_recordset"`
+	} `xml:"Header"`
+}
+
+type xmlDevInfo struct {
+	BoardName   string `xml:"board_name,attr"`
+	SoftMainVer string `xml:"soft_main_ver,attr"`
+	AnalogChCnt int    `xml:"analog_ch_cnt,attr"`
+	Disk        struct {
+		Disk1 struct {
+			TotalSize int64  `xml:"total_size,attr"`
+			FreeSize  int64  `xml:"free_size,attr"`
+			DiskType  string `xml:"disk_type,attr"`
+		} `xml:"disk1"`
+	} `xml:"disk"`
+}
+
+type devInfoParsed struct {
+	BoardName   string
+	SoftMainVer string
+	AnalogChCnt int
+	DiskTotalMB int64
+	DiskFreeMB  int64
+	DiskType    string
+}
+
+type xmlDevCfg struct {
+	DVRName       string `xml:"dvr_name,attr"`
+	DVRID         string `xml:"dvr_id,attr"`
+	VideoStandard string `xml:"video_standard,attr"`
+	Year          int    `xml:"year,attr"`
+	Month         int    `xml:"month,attr"`
+	Day           int    `xml:"day,attr"`
+	Hour          int    `xml:"hour,attr"`
+	Minute        int    `xml:"minute,attr"`
+	Second        int    `xml:"second,attr"`
+}
+
+func (d xmlDevCfg) FormattedTime() string {
+	// DVR firmware returns 0-indexed month (11 = December)
+	return fmt.Sprintf("%04d-%02d-%02d %02d:%02d:%02d", d.Year, d.Month+1, d.Day, d.Hour, d.Minute, d.Second)
+}
+
+type xmlNTPCfg struct {
+	Server   string `xml:"ntp_srv,attr"`
+	Enable   int    `xml:"ntp_enable,attr"`
+	Interval int    `xml:"interval,attr"`
+	TzHour   int    `xml:"tz_hour,attr"`
+	TzMinute int    `xml:"tz_minute,attr"`
+}
+
+type xmlNetBasicCfg struct {
+	DHCPEnable int `xml:"dhcp_enable,attr"`
+	HTTPPort   int `xml:"http_port,attr"`
+	CmdPort    int `xml:"cmd_port,attr"`
+	DataPort   int `xml:"data_port,attr"`
+	MobilePort int `xml:"mobile_port,attr"`
+}
+
+type xmlChBasicCfg struct {
+	Cfg1 struct {
+		Name  string `xml:"name,attr"`
+		Color struct {
+			Bright     int `xml:"bright,attr"`
+			Contrast   int `xml:"contrast,attr"`
+			Saturation int `xml:"saturation,attr"`
+			Hue        int `xml:"hue,attr"`
+		} `xml:"color"`
+		Motion struct {
+			Enable     int `xml:"motion_en,attr"`
+			RecordMask int `xml:"record_mask,attr"`
+		} `xml:"motion"`
+	} `xml:"cfg1"`
+}
+
+type chBasicParsed struct {
+	Name         string
+	Brightness   int
+	Contrast     int
+	Saturation   int
+	Hue          int
+	MotionEnable int
+	RecordMask   int
+}
+
+type xmlRecQltyCfg struct {
+	Cfg1 struct {
+		FrameRate  int `xml:"framerate,attr"`
+		Resolution int `xml:"resolution,attr"`
+		Bitrate    int `xml:"bitrate,attr"`
+	} `xml:"cfg1"`
+}
+
+type xmlFileRecordset struct {
+	Count int            `xml:"count,attr"`
+	Items []xmlFileEntry `xml:",any"`
+}
+
+type xmlFileEntry struct {
+	XMLName   xml.Name
+	Size      int64  `xml:"size,attr"`
+	StartTime int64  `xml:"start_time,attr"`
+	StopTime  int64  `xml:"stop_time,attr"`
+	Type      int    `xml:"type,attr"`
+	FileName  string `xml:"file_name,attr"`
+}
+
+func cleanXML(raw []byte) []byte {
+	return bytes.TrimRight(raw, "\x00 \r\n\t")
+}
+
+// ParseDevInfo decodes <dev_info> XML.
+func ParseDevInfo(raw []byte) (*devInfoParsed, error) {
+	var env xmlEnvelope
+	if err := xml.Unmarshal(cleanXML(raw), &env); err != nil {
+		return nil, err
+	}
+	if env.Header.DevInfo == nil {
+		return nil, errors.New("missing dev_info")
+	}
+	d := env.Header.DevInfo
+	return &devInfoParsed{
+		BoardName:   d.BoardName,
+		SoftMainVer: d.SoftMainVer,
+		AnalogChCnt: d.AnalogChCnt,
+		DiskTotalMB: d.Disk.Disk1.TotalSize,
+		DiskFreeMB:  d.Disk.Disk1.FreeSize,
+		DiskType:    d.Disk.Disk1.DiskType,
+	}, nil
+}
+
+// ParseDevCfg decodes <dev_cfg> XML.
+func ParseDevCfg(raw []byte) (*xmlDevCfg, error) {
+	var env xmlEnvelope
+	if err := xml.Unmarshal(cleanXML(raw), &env); err != nil {
+		return nil, err
+	}
+	if env.Header.DevCfg == nil {
+		return nil, errors.New("missing dev_cfg")
+	}
+	return env.Header.DevCfg, nil
+}
+
+// ParseNTPCfg decodes <ntp_cfg> XML.
+func ParseNTPCfg(raw []byte) (*xmlNTPCfg, error) {
+	var env xmlEnvelope
+	if err := xml.Unmarshal(cleanXML(raw), &env); err != nil {
+		return nil, err
+	}
+	if env.Header.NTPCfg == nil {
+		return nil, errors.New("missing ntp_cfg")
+	}
+	return env.Header.NTPCfg, nil
+}
+
+// ParseNetBasicCfg decodes <net_basic_cfg> XML.
+func ParseNetBasicCfg(raw []byte) (*xmlNetBasicCfg, error) {
+	var env xmlEnvelope
+	if err := xml.Unmarshal(cleanXML(raw), &env); err != nil {
+		return nil, err
+	}
+	if env.Header.NetBasicCfg == nil {
+		return nil, errors.New("missing net_basic_cfg")
+	}
+	return env.Header.NetBasicCfg, nil
+}
+
+// ParseChBasicCfg decodes <ch_basic_cfg> XML.
+func ParseChBasicCfg(raw []byte) (*chBasicParsed, error) {
+	var env xmlEnvelope
+	if err := xml.Unmarshal(cleanXML(raw), &env); err != nil {
+		return nil, err
+	}
+	if env.Header.ChBasicCfg == nil {
+		return nil, errors.New("missing ch_basic_cfg")
+	}
+	c := env.Header.ChBasicCfg.Cfg1
+	return &chBasicParsed{
+		Name:         c.Name,
+		Brightness:   c.Color.Bright,
+		Contrast:     c.Color.Contrast,
+		Saturation:   c.Color.Saturation,
+		Hue:          c.Color.Hue,
+		MotionEnable: c.Motion.Enable,
+		RecordMask:   c.Motion.RecordMask,
+	}, nil
+}
+
+// ParseRecQltyCfg decodes <rec_qlty_cfg> XML.
+func ParseRecQltyCfg(raw []byte) (*struct{ FrameRate, Resolution, Bitrate int }, error) {
+	var env xmlEnvelope
+	if err := xml.Unmarshal(cleanXML(raw), &env); err != nil {
+		return nil, err
+	}
+	if env.Header.RecQltyCfg == nil {
+		return nil, errors.New("missing rec_qlty_cfg")
+	}
+	c := env.Header.RecQltyCfg.Cfg1
+	return &struct{ FrameRate, Resolution, Bitrate int }{
+		FrameRate:  c.FrameRate,
+		Resolution: c.Resolution,
+		Bitrate:    c.Bitrate,
+	}, nil
+}
+
+// ParseFileRecordset decodes <file_recordset> XML returned by seq=701.
+func ParseFileRecordset(raw []byte) ([]RecordingFile, error) {
+	var env xmlEnvelope
+	if err := xml.Unmarshal(cleanXML(raw), &env); err != nil {
+		return nil, err
+	}
+	if env.Header.FileRecordset == nil {
+		return nil, nil
+	}
+	out := make([]RecordingFile, 0, len(env.Header.FileRecordset.Items))
+	for _, it := range env.Header.FileRecordset.Items {
+		out = append(out, RecordingFile{
+			StartTime: it.StartTime,
+			StopTime:  it.StopTime,
+			Size:      it.Size,
+			Type:      it.Type,
+			FileName:  it.FileName,
+		})
+	}
+	return out, nil
+}

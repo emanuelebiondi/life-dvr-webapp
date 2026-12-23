@@ -1,0 +1,46 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connetti a Life DVR",
+        "description": "Inserisci l'URL e le credenziali del container life-dvr-webapp.",
+        "data": {
+          "url": "URL Backend",
+          "username": "Utente",
+          "password": "Password",
+          "sidebar_title": "Titolo Sidebar",
+          "sidebar_icon": "Icona Sidebar",
+          "require_admin": "Limita il pannello agli amministratori"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossibile raggiungere il backend Life DVR a questo URL",
+      "invalid_auth": "Credenziali non valide",
+      "unknown": "Errore imprevisto"
+    },
+    "abort": {
+      "single_instance_allowed": "È consentita una sola istanza di Life DVR."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configura Life DVR",
+        "data": {
+          "url": "URL Backend",
+          "username": "Utente",
+          "password": "Password",
+          "sidebar_title": "Titolo Sidebar",
+          "sidebar_icon": "Icona Sidebar",
+          "require_admin": "Limita il pannello agli amministratori"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossibile raggiungere il backend Life DVR a questo URL",
+      "invalid_auth": "Credenziali non valide",
+      "unknown": "Errore imprevisto"
+    }
+  }
+}
