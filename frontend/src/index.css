@@ -382,7 +382,14 @@ button {
   border: 1px solid var(--border);
 }
 .seg-group.wrap-pills {
+  display: inline-flex;
   flex-wrap: wrap;
+  max-width: 100%;
+}
+.seg-group.wrap-pills .seg-item {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .seg-prefix {
   display: inline-flex;
@@ -584,6 +591,19 @@ button {
   object-fit: contain;
   display: block;
   background: #04060a;
+  pointer-events: none;
+  transition: transform 0.08s ease-out;
+  will-change: transform;
+}
+.cam-media-wrap.zoomed {
+  cursor: grab;
+}
+.cam-media-wrap.zoomed.dragging {
+  cursor: grabbing;
+}
+.cam-media-wrap.dragging video,
+.video-stage.dragging video {
+  transition: none;
 }
 
 .cam-grad-top {
@@ -701,8 +721,73 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-size: 11px;
   pointer-events: none;
+}
+.cam-hud-bot-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  pointer-events: auto;
+}
+
+.zoom-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+.zoom-btn,
+.zoom-val {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 5px;
+  border-radius: 5px;
+  cursor: pointer;
+  color: inherit;
+}
+.zoom-val {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.zoom-btn:hover:not(:disabled),
+.zoom-val:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.zoom-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.zoom-ctrl.compact {
+  padding: 1px 2px;
+  background: var(--hud-bg);
+  backdrop-filter: blur(8px);
+  border-color: var(--hud-border);
+  color: var(--hud-dim);
+}
+.zoom-ctrl.compact .zoom-btn,
+.zoom-ctrl.compact .zoom-val {
+  height: 20px;
+  min-width: 20px;
+  padding: 0 4px;
+}
+.zoom-ctrl.compact .zoom-btn:hover:not(:disabled),
+.zoom-ctrl.compact .zoom-val:hover {
+  background: var(--hud-bg-hover);
+  color: var(--hud-text);
+}
+.zoom-ctrl.compact .zoom-val {
+  color: #38bdf8;
 }
 
 .rec-pill {
@@ -800,31 +885,13 @@ button {
 }
 
 .pb-left-filters,
-.pb-right-filters,
-.pb-jump-form {
+.pb-right-filters {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.jump-box {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  font-size: 12px;
-  color: var(--text);
-}
-.bare-input {
-  background: transparent;
-  border: 0;
-  outline: none;
-  color: var(--text);
-  font-size: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .pb-grid {
@@ -872,6 +939,9 @@ button {
   object-fit: contain;
   display: block;
   background: #04060a;
+  pointer-events: none;
+  transition: transform 0.08s ease-out;
+  will-change: transform;
 }
 
 .video-top-hud {
@@ -1817,13 +1887,16 @@ button {
   }
   .pb-left-filters {
     width: 100%;
-    overflow-x: auto;
-    padding-bottom: 2px;
   }
-  .pb-left-filters .seg-group.wrap-pills {
-    flex-wrap: nowrap;
-    width: max-content;
-    min-width: 100%;
+  .seg-group.wrap-pills {
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .seg-group.wrap-pills .seg-item {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
   }
   .player-card:not(:fullscreen) .video-top-hud {
     position: static;

@@ -1,4 +1,4 @@
-import { PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { memo, PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Crosshair, Download, Scissors, X, ZoomIn, ZoomOut } from "lucide-react";
 import { formatUtcTime, RecordingFile } from "../api/client";
 
@@ -41,7 +41,7 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-export function PlaybackTimeline({
+export const PlaybackTimeline = memo(function PlaybackTimeline({
   date,
   files,
   activeClip,
@@ -402,4 +402,4 @@ export function PlaybackTimeline({
       </div>
     </div>
   );
-}
+});

@@ -156,6 +156,14 @@ type Client struct {
 	datesScanMu sync.Mutex
 	datesCache  map[int]cachedDates
 
+	metaMu           sync.Mutex
+	cachedChannels   []ChannelInfo
+	cachedChannelsAt time.Time
+	cachedStatus     *SystemStatus
+	cachedStatusAt   time.Time
+	cachedSettings   *SettingsSnapshot
+	cachedSettingsAt time.Time
+
 	stateMu   sync.RWMutex
 	connected bool
 	lastErr   string
@@ -231,7 +239,6 @@ func (c *Client) setConnected() {
 
 func (c *Client) setDisconnected(err error) {
 	c.stateMu.Lock()
-	defer c.stateMu.Unlock()
 	c.connected = false
 	if err != nil {
 		c.lastErr = err.Error()
@@ -241,6 +248,13 @@ func (c *Client) setDisconnected(err error) {
 		c.readyCh = make(chan struct{})
 	default:
 	}
+	c.stateMu.Unlock()
+
+	c.metaMu.Lock()
+	c.cachedChannelsAt = time.Time{}
+	c.cachedStatusAt = time.Time{}
+	c.cachedSettingsAt = time.Time{}
+	c.metaMu.Unlock()
 }
 
 // WaitReady waits briefly for the DVR command session to be authenticated.
@@ -793,9 +807,19 @@ func (c *Client) ChannelProto(userCh int) (int, bool) {
 	return 0, false
 }
 
-// GetChannels queries ch_basic_cfg (seq=1010) for configured channels.
+// GetChannels queries ch_basic_cfg (seq=1010) for configured channels with short TTL caching.
 func (c *Client) GetChannels(ctx context.Context) ([]ChannelInfo, error) {
+	c.metaMu.Lock()
+	defer c.metaMu.Unlock()
+
+	if len(c.cachedChannels) > 0 && time.Since(c.cachedChannelsAt) < 20*time.Second {
+		out := make([]ChannelInfo, len(c.cachedChannels))
+		copy(out, c.cachedChannels)
+		return out, nil
+	}
+
 	out := make([]ChannelInfo, 0, len(c.mappings))
+	gotAnyName := false
 	for _, m := range c.mappings {
 		ch := ChannelInfo{
 			UserChannel:  m.User,
@@ -808,29 +832,49 @@ func (c *Client) GetChannels(ctx context.Context) ([]ChannelInfo, error) {
 			if cfg, perr := ParseChBasicCfg(f.Payload); perr == nil {
 				if strings.TrimSpace(cfg.Name) != "" {
 					ch.Name = strings.TrimSpace(cfg.Name)
+					gotAnyName = true
 				}
 				ch.RecordMask = cfg.RecordMask
 			}
 		}
 		out = append(out, ch)
 	}
+	if gotAnyName {
+		c.cachedChannels = append([]ChannelInfo(nil), out...)
+		c.cachedChannelsAt = time.Now()
+	}
 	return out, nil
 }
 
-// GetSystemStatus reads dev_info + dev_cfg + channels.
+// GetSystemStatus reads dev_info + dev_cfg + channels with short TTL coalescing across clients.
 func (c *Client) GetSystemStatus(ctx context.Context) SystemStatus {
 	c.stateMu.RLock()
-	st := SystemStatus{
-		Connected: c.connected,
-		LastError: c.lastErr,
-	}
+	connected := c.connected
+	lastErr := c.lastErr
 	c.stateMu.RUnlock()
 
-	channels, _ := c.GetChannels(ctx)
-	st.Channels = channels
+	if !connected {
+		channels, _ := c.GetChannels(ctx)
+		return SystemStatus{
+			Connected: false,
+			LastError: lastErr,
+			Channels:  channels,
+		}
+	}
 
-	if !st.Connected {
+	c.metaMu.Lock()
+	if c.cachedStatus != nil && time.Since(c.cachedStatusAt) < 8*time.Second {
+		st := *c.cachedStatus
+		st.Channels = append([]ChannelInfo(nil), c.cachedStatus.Channels...)
+		c.metaMu.Unlock()
 		return st
+	}
+	c.metaMu.Unlock()
+
+	channels, _ := c.GetChannels(ctx)
+	st := SystemStatus{
+		Connected: true,
+		Channels:  channels,
 	}
 	if f, err := c.sendCmdAndWait(ctx, 1100, 0, "", 0); err == nil && len(f.Payload) > 0 {
 		if info, perr := ParseDevInfo(f.Payload); perr == nil {
@@ -848,11 +892,27 @@ func (c *Client) GetSystemStatus(ctx context.Context) SystemStatus {
 			st.DVRTime = dcfg.FormattedTime()
 		}
 	}
+
+	c.metaMu.Lock()
+	cp := st
+	cp.Channels = append([]ChannelInfo(nil), st.Channels...)
+	c.cachedStatus = &cp
+	c.cachedStatusAt = time.Now()
+	c.metaMu.Unlock()
 	return st
 }
 
-// GetSettings reads non-secret DVR and per-channel settings.
+// GetSettings reads non-secret DVR and per-channel settings with short TTL coalescing.
 func (c *Client) GetSettings(ctx context.Context) (*SettingsSnapshot, error) {
+	c.metaMu.Lock()
+	if c.cachedSettings != nil && time.Since(c.cachedSettingsAt) < 15*time.Second {
+		cp := *c.cachedSettings
+		cp.Channels = append([]ChannelSettings(nil), c.cachedSettings.Channels...)
+		c.metaMu.Unlock()
+		return &cp, nil
+	}
+	c.metaMu.Unlock()
+
 	snap := &SettingsSnapshot{}
 	if f, err := c.sendCmdAndWait(ctx, 1000, 0, "", 0); err == nil && len(f.Payload) > 0 {
 		if d, perr := ParseDevCfg(f.Payload); perr == nil {
@@ -909,6 +969,15 @@ func (c *Client) GetSettings(ctx context.Context) (*SettingsSnapshot, error) {
 			}
 		}
 		snap.Channels = append(snap.Channels, cs)
+	}
+
+	if snap.Device.DVRName != "" || len(snap.Channels) > 0 {
+		c.metaMu.Lock()
+		cp := *snap
+		cp.Channels = append([]ChannelSettings(nil), snap.Channels...)
+		c.cachedSettings = &cp
+		c.cachedSettingsAt = time.Now()
+		c.metaMu.Unlock()
 	}
 	return snap, nil
 }
@@ -1131,7 +1200,7 @@ type playbackSlot struct {
 
 // AcquirePlaybackSlot claims the DVR's global exclusive playback slot (preempting
 // any active stream on any channel) and waits for its seq=302 teardown before returning.
-func (c *Client) AcquirePlaybackSlot(ctx context.Context, _ int, abortFn context.CancelFunc) (func(), error) {
+func (c *Client) AcquirePlaybackSlot(ctx context.Context, protoCh int, abortFn context.CancelFunc) (func(), error) {
 	if abortFn == nil {
 		abortFn = func() {}
 	}
@@ -1144,6 +1213,9 @@ func (c *Client) AcquirePlaybackSlot(ctx context.Context, _ int, abortFn context
 	prev := c.activePbSlot
 	c.activePbSlot = cur
 	if prev != nil {
+		if c.logger != nil {
+			c.logger.Printf("playback slot preempted for proto_ch=%d", protoCh)
+		}
 		prev.cancel()
 	}
 	c.pbMu.Unlock()
@@ -1246,8 +1318,8 @@ func (c *Client) StreamPlayback(ctx context.Context, protoCh int, startTS, stopT
 	}
 
 	const rawPullEvery = 8
-	const readTimeout = 600 * time.Millisecond
-	const maxIdleTimeouts = 10
+	const readTimeout = 700 * time.Millisecond
+	const maxIdleTimeouts = 20
 
 	pending := make([]byte, 0, 256*1024)
 	tmp := make([]byte, 64*1024)

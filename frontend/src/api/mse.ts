@@ -68,6 +68,11 @@ async function tryAutoPlay(video: HTMLVideoElement, onAutoMuted?: () => void): P
   }
 }
 
+export interface MseStreamEndInfo {
+  chunksAppended: number;
+  bufferedEndSec: number;
+}
+
 export interface MseStreamParams {
   video: HTMLVideoElement;
   signal: AbortSignal;
@@ -77,6 +82,7 @@ export interface MseStreamParams {
   onAutoMuted?: () => void;
   onProgress?: () => void;
   onBufferReady?: () => void;
+  onStreamEnd?: (info: MseStreamEndInfo) => void;
 }
 
 /**
@@ -92,6 +98,7 @@ export async function pumpMseMp4Stream({
   onAutoMuted,
   onProgress,
   onBufferReady,
+  onStreamEnd,
 }: MseStreamParams): Promise<() => void> {
   let objectUrl: string | null = null;
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
@@ -175,92 +182,102 @@ export async function pumpMseMp4Stream({
 
   const sb = ms.addSourceBuffer(mime);
   reader = res.body.getReader();
+  const onAbortReader = () => {
+    void reader?.cancel().catch(() => {});
+  };
+  signal.addEventListener("abort", onAbortReader, { once: true });
+
   let pending: Uint8Array<ArrayBuffer> = new Uint8Array(0);
   let chunksAppended = 0;
   let initialPlayAttempted = false;
 
-  while (!signal.aborted) {
-    // Prevent filling SourceBuffer while user pauses playback for a long time.
-    while (
-      !isLive &&
-      !signal.aborted &&
-      ms.readyState === "open" &&
-      video.paused &&
-      sb.buffered.length > 0 &&
-      sb.buffered.end(sb.buffered.length - 1) - video.currentTime > 90
-    ) {
-      await new Promise((r) => window.setTimeout(r, 250));
-    }
-    if (signal.aborted || ms.readyState !== "open") break;
-
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value || value.byteLength === 0) continue;
-
-    pending = concatBytes(pending, value);
-    const [ready, rest] = takeCompleteMp4Boxes(pending);
-    pending = rest;
-    if (!ready || ready.byteLength === 0) continue;
-
-    if (ms.readyState !== "open") break;
-    await waitForUpdateEnd(sb);
-    if (signal.aborted || ms.readyState !== "open") break;
-
-    const trimBehindSec = isLive ? 3 : 20;
-    const trimThresholdSec = isLive ? 8 : 45;
-    if (chunksAppended % 25 === 0 && sb.buffered.length > 0 && !sb.updating) {
-      const bufStart = sb.buffered.start(0);
-      if (video.currentTime - bufStart > trimThresholdSec) {
-        sb.remove(0, video.currentTime - trimBehindSec);
-        await waitForUpdateEnd(sb);
-      }
-    }
-    if (signal.aborted || ms.readyState !== "open") break;
-
-    try {
-      sb.appendBuffer(ready);
-      await waitForUpdateEnd(sb);
-    } catch (appendErr) {
-      if (
-        appendErr instanceof DOMException &&
-        appendErr.name === "QuotaExceededError" &&
+  try {
+    while (!signal.aborted) {
+      // Bound playback read-ahead (both playing & paused) so DVR disk pulls don't starve Live or overflow SourceBuffer.
+      const maxForwardSec = video.paused ? 35 : 25;
+      while (
+        !isLive &&
+        !signal.aborted &&
+        ms.readyState === "open" &&
         sb.buffered.length > 0 &&
-        video.currentTime - sb.buffered.start(0) > 2
+        sb.buffered.end(sb.buffered.length - 1) - video.currentTime > maxForwardSec
       ) {
-        await waitForUpdateEnd(sb);
-        sb.remove(0, Math.max(sb.buffered.start(0), video.currentTime - 2));
-        await waitForUpdateEnd(sb);
-        if (signal.aborted || ms.readyState !== "open") break;
-        sb.appendBuffer(ready);
-        await waitForUpdateEnd(sb);
-      } else {
-        throw appendErr;
+        await new Promise((r) => window.setTimeout(r, 250));
       }
-    }
+      if (signal.aborted || ms.readyState !== "open") break;
 
-    chunksAppended++;
-    onBufferReady?.();
-    onProgress?.();
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
 
-    if (isLive) {
-      if (video.paused && sb.buffered.length > 0) {
-        void tryAutoPlay(video, onAutoMuted);
-      }
-      if (sb.buffered.length > 0) {
-        const bufEnd = sb.buffered.end(sb.buffered.length - 1);
+      pending = concatBytes(pending, value);
+      const [ready, rest] = takeCompleteMp4Boxes(pending);
+      pending = rest;
+      if (!ready || ready.byteLength === 0) continue;
+
+      if (ms.readyState !== "open") break;
+      await waitForUpdateEnd(sb);
+      if (signal.aborted || ms.readyState !== "open") break;
+
+      const trimBehindSec = isLive ? 2 : 12;
+      const trimThresholdSec = isLive ? 5 : 25;
+      if (chunksAppended % 20 === 0 && sb.buffered.length > 0 && !sb.updating) {
         const bufStart = sb.buffered.start(0);
-        if (bufEnd - video.currentTime > 2.0) {
-          video.currentTime = Math.max(bufStart, bufEnd - 0.25);
+        if (video.currentTime - bufStart > trimThresholdSec) {
+          sb.remove(0, video.currentTime - trimBehindSec);
+          await waitForUpdateEnd(sb);
         }
       }
-    } else if (!initialPlayAttempted && sb.buffered.length > 0) {
-      initialPlayAttempted = true;
-      void tryAutoPlay(video, onAutoMuted);
+      if (signal.aborted || ms.readyState !== "open") break;
+
+      try {
+        sb.appendBuffer(ready);
+        await waitForUpdateEnd(sb);
+      } catch (appendErr) {
+        if (
+          appendErr instanceof DOMException &&
+          appendErr.name === "QuotaExceededError" &&
+          sb.buffered.length > 0 &&
+          video.currentTime - sb.buffered.start(0) > 2
+        ) {
+          await waitForUpdateEnd(sb);
+          sb.remove(0, Math.max(sb.buffered.start(0), video.currentTime - 2));
+          await waitForUpdateEnd(sb);
+          if (signal.aborted || ms.readyState !== "open") break;
+          sb.appendBuffer(ready);
+          await waitForUpdateEnd(sb);
+        } else {
+          throw appendErr;
+        }
+      }
+
+      chunksAppended++;
+      onBufferReady?.();
+      onProgress?.();
+
+      if (isLive) {
+        if (video.paused && sb.buffered.length > 0) {
+          void tryAutoPlay(video, onAutoMuted);
+        }
+        if (sb.buffered.length > 0) {
+          const bufEnd = sb.buffered.end(sb.buffered.length - 1);
+          const bufStart = sb.buffered.start(0);
+          if (bufEnd - video.currentTime > 1.2) {
+            video.currentTime = Math.max(bufStart, bufEnd - 0.15);
+          }
+        }
+      } else if (!initialPlayAttempted && sb.buffered.length > 0) {
+        initialPlayAttempted = true;
+        void tryAutoPlay(video, onAutoMuted);
+      }
     }
+  } finally {
+    signal.removeEventListener("abort", onAbortReader);
   }
 
   if (!signal.aborted && ms.readyState === "open") {
     await waitForUpdateEnd(sb);
+    const bufferedEndSec = sb.buffered.length > 0 ? sb.buffered.end(sb.buffered.length - 1) : 0;
     if (ms.readyState === "open") {
       try {
         ms.endOfStream();
@@ -271,6 +288,7 @@ export async function pumpMseMp4Stream({
     if (chunksAppended === 0) {
       throw new Error("Nessun fotogramma ricevuto dallo stream playback");
     }
+    onStreamEnd?.({ chunksAppended, bufferedEndSec });
   }
 
   return cleanup;

@@ -36,7 +36,7 @@ Legacy SmartMEye DVRs accept very few concurrent logins and can freeze or exhaus
      ┌───────────▼───────────┐                               ┌───────────▼───────────┐
      │ Standalone Browser    │                               │ Home Assistant Panel  │
      │ http://<host>:8080    │                               │ custom_components/    │
-     │ Cookie/Bearer + SPA   │                               │ life_dvr (v0.1.3)     │
+     │ Cookie/Bearer + SPA   │                               │ life_dvr (v0.1.4)     │
      └───────────────────────┘                               └───────────────────────┘
 ```
 
@@ -50,10 +50,10 @@ Legacy SmartMEye DVRs accept very few concurrent logins and can freeze or exhaus
 - **Live multi-camera view**:
   - Layout presets persisted per browser (`2+N`, `1+N` focus hero, `1×1`, paginated `2×2`, `2×3`, `3×2`, and `3×3` when `> 6` channels).
   - Automatic WebRTC signaling via `go2rtc` on LAN with transparent fallback to MSE fragmented MP4 (`/api/live/{channel}/stream.mp4`) over HTTP/HTTPS (compatible with reverse proxies, Cloudflare Tunnel, and mobile WebViews).
-  - Per-tile snapshot export, manual reconnect, fullscreen, and direct jump to channel playback.
+  - Interactive `1×–4×` video zoom and drag/pinch pan in both card view and fullscreen, plus per-tile snapshot export, manual reconnect, and direct jump to channel playback.
 - **Recording playback & export**:
   - Available-date calendar discovery (`seq=700`) and segment listing.
-  - Zoomable 24-hour timeline (`24h`, `6h`, `2h`, `30m`, `10m`), direct `HH:MM:SS` timestamp jump, playback speed (`0.5×`–`4×`), step skips, 2-minute quick clip download, and `IN`/`OUT` custom range `.mp4` export.
+  - Zoomable 24-hour timeline (`24h`, `6h`, `2h`, `30m`, `10m`), playback speed (`0.5×`–`4×`), step skips, `1×–4×` video zoom/pan (card & fullscreen), 2-minute quick clip download, and `IN`/`OUT` custom range `.mp4` export.
 - **Device & channel diagnostics (read-only)**:
   - Hardware board/firmware info, disk health and overwrite status, network/NTP config, encoding parameters, and live channel thumbnails.
 - **Home Assistant native panel** ([custom_components/life_dvr](custom_components/life_dvr)):

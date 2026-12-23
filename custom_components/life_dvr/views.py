@@ -99,7 +99,7 @@ async def _proxy_stream(
             resp = web.StreamResponse(status=200, headers=headers)
             await resp.prepare(request)
 
-            async for chunk in upstream.content.iter_chunked(32 * 1024):
+            async for chunk in upstream.content.iter_any():
                 if chunk:
                     await resp.write(chunk)
             await resp.write_eof()

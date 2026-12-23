@@ -156,7 +156,7 @@ func (p *HubPublisher) acceptLoop(ctx context.Context, logger *log.Logger, verbo
 		boot := append([]byte(nil), p.boot...)
 		sub := &hubSubscriber{
 			conn: conn,
-			send: make(chan []byte, 256),
+			send: make(chan []byte, 64),
 			stop: make(chan struct{}),
 		}
 		if len(boot) > 0 {

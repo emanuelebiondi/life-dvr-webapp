@@ -1,7 +1,7 @@
 """Constants for the Life DVR Home Assistant integration."""
 
 DOMAIN = "life_dvr"
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 
 CONF_URL = "url"
 CONF_USERNAME = "username"

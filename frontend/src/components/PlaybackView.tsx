@@ -1,11 +1,10 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calendar,
   Camera,
   Check,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Download,
   Maximize2,
   Pause,
@@ -17,7 +16,9 @@ import {
 } from "lucide-react";
 import { api, ChannelInfo, formatMb, formatUtcTime, RecordingDateRange, RecordingFile } from "../api/client";
 import { pumpMseMp4Stream, TRANSPARENT_VIDEO_POSTER } from "../api/mse";
+import { useVideoZoom } from "../hooks/useVideoZoom";
 import { ClipSelectionRange, PlaybackTimeline } from "./PlaybackTimeline";
+import { ZoomControls } from "./ZoomControls";
 
 interface Props {
   channels: ChannelInfo[];
@@ -84,8 +85,6 @@ export function PlaybackView({ channels, initialChannel }: Props) {
   const [buffering, setBuffering] = useState<boolean>(false);
   const [streamError, setStreamError] = useState<string>("");
   const [scrubPreviewOffset, setScrubPreviewOffset] = useState<number | null>(null);
-  const [jumpTimeStr, setJumpTimeStr] = useState<string>("00:00:00");
-  const [editingJumpTime, setEditingJumpTime] = useState<boolean>(false);
   const [fallbackUrl, setFallbackUrl] = useState<string>("");
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -93,6 +92,8 @@ export function PlaybackView({ channels, initialChannel }: Props) {
   const bufferingTimerRef = useRef<number | null>(null);
   const loadFilesReqRef = useRef<number>(0);
   const scrubbingRef = useRef<boolean>(false);
+  const streamEndedEarlyRef = useRef<boolean>(false);
+  const zoomCtrl = useVideoZoom(channel);
 
   const clearBuffering = () => {
     if (bufferingTimerRef.current !== null) {
@@ -227,6 +228,7 @@ export function PlaybackView({ channels, initialChannel }: Props) {
     const clamped = Math.max(clip.startTime, Math.min(clip.stopTime - 2, Math.floor(seekTs)));
     clearBuffering();
     scrubbingRef.current = false;
+    streamEndedEarlyRef.current = false;
     setHasFirstFrame(false);
     setStreamError("");
     setBufferedPct(0);
@@ -256,23 +258,6 @@ export function PlaybackView({ channels, initialChannel }: Props) {
   const progressPct = clipDuration > 0 ? Math.min(100, Math.max(0, (displayOffset / clipDuration) * 100)) : 0;
 
   useEffect(() => {
-    if (currentDvrTs > 0 && !editingJumpTime) {
-      setJumpTimeStr(formatUtcTime(currentDvrTs));
-    }
-  }, [currentDvrTs, editingJumpTime]);
-
-  const handleJumpTimeSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const parts = jumpTimeStr.split(":").map(Number);
-    if (parts.length < 2 || parts.some(Number.isNaN)) return;
-    const hh = parts[0] ?? 0;
-    const mm = parts[1] ?? 0;
-    const ss = parts[2] ?? 0;
-    const targetTs = dayBounds.start + hh * 3600 + mm * 60 + ss;
-    seekByTimestamp(targetTs);
-  };
-
-  useEffect(() => {
     if (!activeClip) {
       setFallbackUrl("");
       return;
@@ -283,6 +268,7 @@ export function PlaybackView({ channels, initialChannel }: Props) {
     const abort = new AbortController();
     let disposed = false;
     let mseCleanup: (() => void) | null = null;
+    streamEndedEarlyRef.current = false;
     setFallbackUrl("");
 
     const closeStream = () => {
@@ -320,6 +306,12 @@ export function PlaybackView({ channels, initialChannel }: Props) {
       onAutoMuted: () => setIsMuted(true),
       onBufferReady: () => setStreamError(""),
       onProgress: () => updateBufferedIndicator(),
+      onStreamEnd: ({ bufferedEndSec }) => {
+        const expectedRemaining = activeClip.stopTime - activeSeek;
+        if (expectedRemaining > 20 && expectedRemaining - bufferedEndSec > 12) {
+          streamEndedEarlyRef.current = true;
+        }
+      },
     })
       .then((cleanup) => {
         if (disposed) {
@@ -394,6 +386,12 @@ export function PlaybackView({ channels, initialChannel }: Props) {
   const activeChannelName = channels.find((c) => c.userChannel === channel)?.name || `Camera ${channel}`;
 
   const handleClipEnded = () => {
+    if (streamEndedEarlyRef.current) {
+      clearBuffering();
+      setIsPaused(true);
+      setStreamError("Playback interrotto prima della fine (sessione occupata da un altro utente o disconnessione DVR).");
+      return;
+    }
     if (activeIdx >= 0 && activeIdx + 1 < files.length) {
       const next = files[activeIdx + 1];
       playAt(next, next.startTime);
@@ -443,7 +441,7 @@ export function PlaybackView({ channels, initialChannel }: Props) {
     if (!v || !activeClip || clipDuration <= 0 || v.buffered.length === 0) return;
     const bufEndAbs = activeSeek + v.buffered.end(v.buffered.length - 1);
     const pct = Math.min(100, Math.max(0, ((bufEndAbs - activeClip.startTime) / clipDuration) * 100));
-    setBufferedPct(pct);
+    setBufferedPct((prev) => (Math.abs(pct - prev) >= 0.5 ? pct : prev));
   };
 
   const dayTotals = useMemo(() => {
@@ -542,42 +540,9 @@ export function PlaybackView({ channels, initialChannel }: Props) {
         </div>
 
         <div className="pb-right-filters">
-          <label className="jump-box mono" title="Data registrazioni (orologio DVR)">
-            <Calendar size={14} color="var(--accent)" />
-            <input
-              className="bare-input mono"
-              type="date"
-              value={date}
-              min={minDate}
-              max={maxDate}
-              onChange={(e) => handleDateChange(e.target.value)}
-            />
-          </label>
-
-          <form onSubmit={handleJumpTimeSubmit} className="pb-jump-form">
-            <label className="jump-box mono" title="Salta all'orario (24h HH:MM:SS)">
-              <Clock size={13} color="var(--muted)" />
-              <input
-                className="bare-input mono"
-                type="text"
-                inputMode="numeric"
-                maxLength={8}
-                placeholder="HH:MM:SS"
-                style={{ width: 68 }}
-                value={jumpTimeStr}
-                onFocus={() => setEditingJumpTime(true)}
-                onBlur={() => setEditingJumpTime(false)}
-                onChange={(e) => setJumpTimeStr(e.target.value)}
-              />
-            </label>
-            <button className="btn solid" type="submit" disabled={files.length === 0}>
-              Vai all&apos;orario
-            </button>
-          </form>
-
           <button
             type="button"
-            className="btn icon-only"
+            className="btn"
             disabled={loading || datesLoading}
             onClick={() => {
               void loadDates(channel, true);
@@ -585,7 +550,7 @@ export function PlaybackView({ channels, initialChannel }: Props) {
             }}
             title="Ricarica date e registrazioni dal DVR"
           >
-            <RefreshCw size={14} />
+            <RefreshCw size={13} /> Aggiorna
           </button>
         </div>
       </div>
@@ -644,9 +609,23 @@ export function PlaybackView({ channels, initialChannel }: Props) {
             )}
 
             <div
-              className="video-stage"
-              onClick={togglePlayPause}
-              style={{ cursor: activeClip ? "pointer" : "default" }}
+              ref={zoomCtrl.viewportRef}
+              className={`video-stage ${zoomCtrl.isZoomed ? "zoomed" : ""} ${zoomCtrl.dragging ? "dragging" : ""}`}
+              onClick={() => {
+                if (zoomCtrl.consumeDragClick()) return;
+                togglePlayPause();
+              }}
+              style={{
+                cursor: zoomCtrl.isZoomed
+                  ? zoomCtrl.dragging
+                    ? "grabbing"
+                    : "grab"
+                  : activeClip
+                  ? "pointer"
+                  : "default",
+                touchAction: zoomCtrl.isZoomed ? "none" : "pan-y",
+              }}
+              {...zoomCtrl.bindViewport}
             >
               {activeClip ? (
                 <>
@@ -658,6 +637,7 @@ export function PlaybackView({ channels, initialChannel }: Props) {
                     autoPlay
                     playsInline
                     muted={isMuted}
+                    style={zoomCtrl.videoStyle}
                     onLoadedData={() => {
                       setHasFirstFrame(true);
                       clearBuffering();
@@ -717,9 +697,14 @@ export function PlaybackView({ channels, initialChannel }: Props) {
                       <button
                         type="button"
                         className="btn solid"
-                        onClick={() => playAt(activeClip, activeSeek)}
+                        onClick={() =>
+                          playAt(
+                            activeClip,
+                            streamEndedEarlyRef.current ? Math.max(activeSeek, currentDvrTs) : activeSeek
+                          )
+                        }
                       >
-                        <RefreshCw size={13} /> Riprova
+                        <RefreshCw size={13} /> {streamEndedEarlyRef.current ? "Riprendi da qui" : "Riprova"}
                       </button>
                     </div>
                   )}
@@ -861,6 +846,12 @@ export function PlaybackView({ channels, initialChannel }: Props) {
                         </button>
                       ))}
                     </div>
+                    <ZoomControls
+                      zoom={zoomCtrl.zoom}
+                      onZoomIn={zoomCtrl.zoomIn}
+                      onZoomOut={zoomCtrl.zoomOut}
+                      onReset={zoomCtrl.resetZoom}
+                    />
                     <button
                       type="button"
                       className="btn icon-only"

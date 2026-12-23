@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, History, Maximize2, RefreshCw } from "lucide-react";
 import { api, ChannelInfo, ChannelSettings } from "../api/client";
 import { pumpMseMp4Stream, TRANSPARENT_VIDEO_POSTER } from "../api/mse";
+import { useVideoZoom } from "../hooks/useVideoZoom";
+import { ZoomControls } from "./ZoomControls";
 
 export type LiveConnState = "connecting" | "live" | "error";
 export type LiveStreamMode = "webrtc" | "fmp4";
@@ -54,6 +56,7 @@ export function WebRtcPlayer({
 }: Props) {
   const tileRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const zoomCtrl = useVideoZoom(channel.userChannel);
   const [mode, setMode] = useState<LiveStreamMode>(initialMode);
   const [state, setState] = useState<LiveConnState>("connecting");
   const [errMsg, setErrMsg] = useState("");
@@ -292,7 +295,10 @@ export function WebRtcPlayer({
     <div
       ref={tileRef}
       className={`cam-tile ${selected ? "selected" : ""} ${featured ? "featured" : ""}`}
-      onClick={() => onSelect?.()}
+      onClick={() => {
+        if (zoomCtrl.consumeDragClick()) return;
+        onSelect?.();
+      }}
       onDoubleClick={onFocus ?? toggleFullscreen}
     >
       <div className="cam-hud-top" onClick={(e) => e.stopPropagation()}>
@@ -356,7 +362,12 @@ export function WebRtcPlayer({
         </div>
       </div>
 
-      <div className="cam-media-wrap">
+      <div
+        ref={zoomCtrl.viewportRef}
+        className={`cam-media-wrap ${zoomCtrl.isZoomed ? "zoomed" : ""} ${zoomCtrl.dragging ? "dragging" : ""}`}
+        style={{ touchAction: zoomCtrl.isZoomed ? "none" : "pan-y" }}
+        {...zoomCtrl.bindViewport}
+      >
         <video
           ref={videoRef}
           src={mode === "fmp4" && mp4Src ? mp4Src : undefined}
@@ -364,6 +375,7 @@ export function WebRtcPlayer({
           autoPlay
           playsInline
           muted
+          style={zoomCtrl.videoStyle}
           onLoadedMetadata={(e) => {
             const v = e.currentTarget;
             if (v.videoWidth > 0 && v.videoHeight > 0) {
@@ -394,9 +406,18 @@ export function WebRtcPlayer({
               </span>
             )}
           </div>
-          {telemetryParts.length > 0 && (
-            <div className="telemetry mono">{telemetryParts.join(" · ")}</div>
-          )}
+          <div className="cam-hud-bot-right">
+            {telemetryParts.length > 0 && (
+              <div className="telemetry mono hide-sm">{telemetryParts.join(" · ")}</div>
+            )}
+            <ZoomControls
+              compact
+              zoom={zoomCtrl.zoom}
+              onZoomIn={zoomCtrl.zoomIn}
+              onZoomOut={zoomCtrl.zoomOut}
+              onReset={zoomCtrl.resetZoom}
+            />
+          </div>
         </div>
 
         {state !== "live" && (
