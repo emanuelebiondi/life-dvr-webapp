@@ -71,6 +71,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/playback/download", s.auth.RequireAuth(s.handlePlaybackDownload))
 
 	mux.HandleFunc("GET /api/settings", s.auth.RequireAuth(s.handleSettings))
+	mux.HandleFunc("PUT /api/settings", s.auth.RequireAuth(s.handleUpdateSettings))
 
 	mux.HandleFunc("/", s.handleSPA)
 	return mux
@@ -545,6 +546,26 @@ func (s *Server) handlePlaybackDownload(w http.ResponseWriter, r *http.Request) 
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	snap, err := s.dvr.GetSettings(r.Context())
 	if err != nil {
+		writeErr(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, snap)
+}
+
+func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
+	var req dvrip.SettingsUpdate
+	dec := json.NewDecoder(io.LimitReader(r.Body, 32*1024))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid settings payload: "+err.Error())
+		return
+	}
+	snap, err := s.dvr.UpdateSettings(r.Context(), req)
+	if err != nil {
+		if errors.Is(err, dvrip.ErrInvalidSettings) {
+			writeErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		writeErr(w, http.StatusBadGateway, err.Error())
 		return
 	}

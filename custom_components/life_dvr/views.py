@@ -157,6 +157,17 @@ class LifeDvrSettingsView(HomeAssistantView):
     async def get(self, request: web.Request) -> web.Response:
         return await _proxy_buffered(request, "GET", "/api/settings")
 
+    async def put(self, request: web.Request) -> web.Response:
+        body = await request.read()
+        return await _proxy_buffered(
+            request,
+            "PUT",
+            "/api/settings",
+            body=body,
+            content_type="application/json",
+            timeout_sec=20.0,
+        )
+
 
 class LifeDvrLiveWebRTCView(HomeAssistantView):
     url = "/api/life_dvr/live/{channel}/webrtc"

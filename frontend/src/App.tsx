@@ -197,7 +197,18 @@ export function App({ haMode = false, haUser, haNarrow = false, onToggleMenu }: 
           <SettingsView
             status={status}
             initialSettings={settingsSnap}
-            onSettingsLoaded={setSettingsSnap}
+            onSettingsLoaded={(snap) => {
+              setSettingsSnap(snap);
+              setStatus((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      dvrTime: snap.device.dvrTime || prev.dvrTime,
+                      dvrName: snap.device.dvrName || prev.dvrName,
+                    }
+                  : prev
+              );
+            }}
             onOpenLive={(ch) => {
               setLiveFocusCh(ch);
               setTab("live");

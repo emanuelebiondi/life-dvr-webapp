@@ -49,6 +49,23 @@ export interface ChannelSettings {
   bitrateKbps: number;
 }
 
+export interface DSTSettings {
+  enable: boolean;
+  adjustMinutes: number;
+  beginMonth: number;
+  beginWeekIndex: number;
+  beginWeekDay: number;
+  beginHour: number;
+  beginMinute: number;
+  beginSecond: number;
+  endMonth: number;
+  endWeekIndex: number;
+  endWeekDay: number;
+  endHour: number;
+  endMinute: number;
+  endSecond: number;
+}
+
 export interface SettingsSnapshot {
   device: {
     dvrName: string;
@@ -57,6 +74,7 @@ export interface SettingsSnapshot {
     dvrTime: string;
     diskOverwrite: boolean;
   };
+  dst: DSTSettings;
   ntp: {
     enable: boolean;
     server: string;
@@ -66,12 +84,35 @@ export interface SettingsSnapshot {
   };
   network: {
     dhcpEnable: boolean;
+    ip?: string;
+    subnetMask?: string;
+    gateway?: string;
+    dns1?: string;
+    dns2?: string;
     httpPort: number;
     cmdPort: number;
     dataPort: number;
     mobilePort: number;
   };
   channels: ChannelSettings[];
+}
+
+export interface SettingsUpdatePayload {
+  device?: {
+    dvrName?: string;
+    dvrId?: string;
+    videoStandard?: string;
+    dvrTime?: string;
+    diskOverwrite?: boolean;
+  };
+  dst?: Partial<DSTSettings>;
+  ntp?: {
+    enable?: boolean;
+    server?: string;
+    interval?: number;
+    tzHour?: number;
+    tzMinute?: number;
+  };
 }
 
 export interface HassLike {
@@ -153,6 +194,11 @@ export const api = {
       `/playback/files?channel=${channel}&date=${encodeURIComponent(date)}`
     ),
   settings: () => reqJSON<SettingsSnapshot>("/settings"),
+  updateSettings: (payload: SettingsUpdatePayload) =>
+    reqJSON<SettingsSnapshot>("/settings", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
   async negotiateWebRTC(channel: number, sdpOffer: string, signal?: AbortSignal): Promise<string> {
     const res = await reqFetch(`/live/${channel}/webrtc`, {
       method: "POST",

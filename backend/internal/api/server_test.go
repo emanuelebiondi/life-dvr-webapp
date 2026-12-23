@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -98,5 +99,49 @@ func TestHandleLiveMP4StreamsAndCancelsUpstream(t *testing.T) {
 	case <-upstreamCanceled:
 	case <-time.After(time.Second):
 		t.Fatal("upstream go2rtc request was not canceled on client disconnect")
+	}
+}
+
+func TestHandleUpdateSettingsAuthAndValidation(t *testing.T) {
+	cfg := config.Config{
+		HubChannels:    "1",
+		HubProtoOffset: -1,
+		HubPortBase:    9100,
+		Go2RTCURL:      "http://127.0.0.1:1984",
+	}
+	dvrClient, err := dvrip.NewClient(cfg, log.New(io.Discard, "", 0))
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	authMgr := auth.NewManager("admin", "secret", []byte("0123456789abcdef0123456789abcdef"), false, time.Hour)
+	srv := NewServer(cfg, authMgr, dvrClient, log.New(io.Discard, "", 0))
+	appSrv := httptest.NewServer(srv.Handler())
+	defer appSrv.Close()
+
+	reqUnauth, _ := http.NewRequest(http.MethodPut, appSrv.URL+"/api/settings", strings.NewReader(`{"ntp":{"enable":true}}`))
+	respUnauth, err := http.DefaultClient.Do(reqUnauth)
+	if err != nil {
+		t.Fatalf("unauth PUT: %v", err)
+	}
+	_ = respUnauth.Body.Close()
+	if respUnauth.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", respUnauth.StatusCode)
+	}
+
+	tok, _, err := authMgr.IssueToken("admin")
+	if err != nil {
+		t.Fatalf("IssueToken: %v", err)
+	}
+
+	reqBad, _ := http.NewRequest(http.MethodPut, appSrv.URL+"/api/settings", strings.NewReader(`{"ntp":{"server":"time.google.com;id"}}`))
+	reqBad.Header.Set("Authorization", "Bearer "+tok)
+	reqBad.Header.Set("Content-Type", "application/json")
+	respBad, err := http.DefaultClient.Do(reqBad)
+	if err != nil {
+		t.Fatalf("invalid PUT: %v", err)
+	}
+	_ = respBad.Body.Close()
+	if respBad.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid NTP server, got %d", respBad.StatusCode)
 	}
 }

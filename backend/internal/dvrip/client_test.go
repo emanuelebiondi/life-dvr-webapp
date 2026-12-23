@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -393,4 +394,201 @@ func TestOpenFindSessionRecoversStaleAndCanceledSlot(t *testing.T) {
 	}
 	_ = ds2.Close()
 	cleanup2()
+}
+
+func TestGetAndUpdateSettingsRoundTrip(t *testing.T) {
+	cmdLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen cmd: %v", err)
+	}
+	defer cmdLn.Close()
+
+	var mu sync.Mutex
+	devCfgXML := WrapXML(`<dev_cfg dvr_name="DVR" dvr_id="1" video_standard="2" lat="41.900000" lng="12.500000" year="2026" month="11" day="23" hour="19" minute="29" second="33" />`)
+	diskCfgXML := WrapXML(`<disk_cfg overwrite="1" />`)
+	dstCfgXML := WrapXML(`<dst_cfg dst_enable="0" adjust_time_len_s="900" begin_month="0" begin_week_index="1" begin_week_day="0" begin_hour="0" begin_minute="0" begin_second="0" end_month="0" end_week_index="1" end_week_day="0" end_hour="0" end_minute="0" end_second="0" />`)
+	ntpCfgXML := WrapXML(`<ntp_cfg ntp_srv="ntp1.inrim.it" ntp_enable="0" interval="86400" tz_hour="1" tz_minute="0" />`)
+	netCfgXML := WrapXML(`<net_basic_cfg dhcp_enable="0" ip="505325760" submask="16777215" gateway="18786496" dns1="18786496" dns2="16843009" http_port="30" cmd_port="6001" data_port="6002" mobile_port="6003" />`)
+	chBasicXML := WrapXML(`<ch_basic_cfg ch_cnt="1"><cfg1 name="SALA" channel="0"><color bright="127" contrast="127" saturation="127" hue="128" /><motion motion_en="0" record_mask="1" /></cfg1></ch_basic_cfg>`)
+	recQltyXML := WrapXML(`<rec_qlty_cfg ch_cnt="1"><cfg1 channel="0" framerate="25" resolution="16" bitrate="2560" /></rec_qlty_cfg>`)
+	var seenSessions []uint32
+
+	go func() {
+		conn, err := cmdLn.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		for {
+			f, err := ReadFrame(conn)
+			if err != nil {
+				return
+			}
+			mu.Lock()
+			seenSessions = append(seenSessions, f.Session)
+			var payload []byte
+			switch f.Seq {
+			case 1000:
+				payload = devCfgXML
+			case 1001:
+				devCfgXML = append([]byte(nil), f.Payload...)
+			case 1002:
+				payload = dstCfgXML
+			case 1003:
+				dstCfgXML = append([]byte(nil), f.Payload...)
+			case 1004:
+				payload = ntpCfgXML
+			case 1005:
+				ntpCfgXML = append([]byte(nil), f.Payload...)
+			case 1006:
+				payload = diskCfgXML
+			case 1007:
+				diskCfgXML = append([]byte(nil), f.Payload...)
+			case 1020:
+				payload = netCfgXML
+			case 1010:
+				payload = chBasicXML
+			case 1016:
+				payload = recQltyXML
+			}
+			mu.Unlock()
+			_, _ = conn.Write(BuildFrame(f.Cmd, f.Seq, 1, 0, f.Extra, payload))
+		}
+	}()
+
+	cmdConn, err := net.Dial("tcp", cmdLn.Addr().String())
+	if err != nil {
+		t.Fatalf("dial cmd: %v", err)
+	}
+	defer cmdConn.Close()
+
+	ready := make(chan struct{})
+	close(ready)
+	c := &Client{
+		mappings:   []HubChannel{{User: 1, Proto: 0, Port: 9101}},
+		cmdConn:    cmdConn,
+		pending:    make(map[cmdKey]chan *Frame),
+		datesCache: map[int]cachedDates{0: {expiresAt: time.Now().Add(time.Minute)}},
+		connected:  true,
+		readyCh:    ready,
+	}
+	c.sessionID.Store(1)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		_ = c.cmdReadLoop(ctx)
+	}()
+
+	snap, err := c.GetSettings(ctx)
+	if err != nil {
+		t.Fatalf("GetSettings failed: %v", err)
+	}
+	if snap.Device.DVRTime != "2026-12-23 19:29:33" || !snap.Device.Overwrite {
+		t.Fatalf("unexpected initial device settings: %+v", snap.Device)
+	}
+	if snap.Network.IP != "192.168.30.30" || snap.Network.Gateway != "192.168.30.1" {
+		t.Fatalf("unexpected decoded IPv4 network info: %+v", snap.Network)
+	}
+	if snap.DST.BeginMonth != 1 || snap.DST.AdjustMinutes != 15 {
+		t.Fatalf("unexpected initial DST settings: %+v", snap.DST)
+	}
+
+	newTime := "2026-12-23 18:17:40"
+	newOW := false
+	dstEnable := true
+	dstAdj := 60
+	dstBeginMonth := 3
+	dstBeginWeek := 5
+	dstBeginDay := 0
+	dstBeginHour := 2
+	dstEndMonth := 10
+	dstEndWeek := 5
+	dstEndDay := 0
+	dstEndHour := 3
+	ntpEnable := true
+	ntpSrv := "pool.ntp.org"
+
+	updated, err := c.UpdateSettings(ctx, SettingsUpdate{
+		Device: &DeviceSettingsUpdate{
+			DVRTime:       &newTime,
+			DiskOverwrite: &newOW,
+		},
+		DST: &DSTSettingsUpdate{
+			Enable:         &dstEnable,
+			AdjustMinutes:  &dstAdj,
+			BeginMonth:     &dstBeginMonth,
+			BeginWeekIndex: &dstBeginWeek,
+			BeginWeekDay:   &dstBeginDay,
+			BeginHour:      &dstBeginHour,
+			EndMonth:       &dstEndMonth,
+			EndWeekIndex:   &dstEndWeek,
+			EndWeekDay:     &dstEndDay,
+			EndHour:        &dstEndHour,
+		},
+		NTP: &NTPSettingsUpdate{
+			Enable: &ntpEnable,
+			Server: &ntpSrv,
+		},
+	})
+	if err != nil {
+		t.Fatalf("UpdateSettings failed: %v", err)
+	}
+	if updated.Device.DVRTime != "2026-12-23 18:17:40" || updated.Device.Overwrite {
+		t.Fatalf("unexpected updated device settings: %+v", updated.Device)
+	}
+	if !updated.DST.Enable || updated.DST.BeginMonth != 3 || updated.DST.EndMonth != 10 || updated.DST.AdjustMinutes != 60 {
+		t.Fatalf("unexpected updated DST settings: %+v", updated.DST)
+	}
+	if !updated.NTP.Enable || updated.NTP.Server != "pool.ntp.org" {
+		t.Fatalf("unexpected updated NTP settings: %+v", updated.NTP)
+	}
+
+	mu.Lock()
+	rawDev := string(devCfgXML)
+	rawDST := string(dstCfgXML)
+	sessionsCopy := append([]uint32(nil), seenSessions...)
+	mu.Unlock()
+
+	if !strings.Contains(rawDev, `lat="41.900000"`) || !strings.Contains(rawDev, `month="11"`) {
+		t.Fatalf("expected lat/lng preservation and 0-indexed month=11 in dev_cfg, got: %s", rawDev)
+	}
+	if !strings.Contains(rawDST, `begin_month="2"`) || !strings.Contains(rawDST, `end_month="9"`) || !strings.Contains(rawDST, `adjust_time_len_s="3600"`) {
+		t.Fatalf("expected 0-indexed DST months and 3600s offset in dst_cfg, got: %s", rawDST)
+	}
+	for _, sid := range sessionsCopy {
+		if sid != 1 {
+			t.Fatalf("expected login session ID 1 on commands, got %d", sid)
+		}
+	}
+	c.datesMu.Lock()
+	cacheLen := len(c.datesCache)
+	c.datesMu.Unlock()
+	if cacheLen != 0 {
+		t.Fatalf("expected datesCache cleared after time/DST/NTP update, got len=%d", cacheLen)
+	}
+}
+
+func TestUpdateSettingsValidation(t *testing.T) {
+	c := &Client{}
+	badSrv := "pool.ntp.org; reboot"
+	if _, err := c.UpdateSettings(context.Background(), SettingsUpdate{
+		NTP: &NTPSettingsUpdate{Server: &badSrv},
+	}); !errors.Is(err, ErrInvalidSettings) {
+		t.Fatalf("expected ErrInvalidSettings for injected NTP server, got %v", err)
+	}
+
+	badTime := "23-12-2026 18:00:00"
+	if _, err := c.UpdateSettings(context.Background(), SettingsUpdate{
+		Device: &DeviceSettingsUpdate{DVRTime: &badTime},
+	}); !errors.Is(err, ErrInvalidSettings) {
+		t.Fatalf("expected ErrInvalidSettings for bad dvrTime format, got %v", err)
+	}
+
+	badMonth := 13
+	if _, err := c.UpdateSettings(context.Background(), SettingsUpdate{
+		DST: &DSTSettingsUpdate{BeginMonth: &badMonth},
+	}); !errors.Is(err, ErrInvalidSettings) {
+		t.Fatalf("expected ErrInvalidSettings for bad DST month, got %v", err)
+	}
 }

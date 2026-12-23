@@ -11,6 +11,7 @@ import (
 	"io"
 	"log"
 	"net"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -74,7 +75,12 @@ type SystemStatus struct {
 	Channels     []ChannelInfo `json:"channels"`
 }
 
-// SettingsSnapshot holds read-only configuration fetched from the DVR.
+// ErrInvalidSettings indicates a client-supplied settings update failed validation.
+var ErrInvalidSettings = errors.New("invalid settings")
+
+var ntpHostRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,62}[A-Za-z0-9])?$`)
+
+// SettingsSnapshot holds configuration and diagnostics fetched from the DVR.
 type SettingsSnapshot struct {
 	Device struct {
 		DVRName       string `json:"dvrName"`
@@ -83,6 +89,22 @@ type SettingsSnapshot struct {
 		DVRTime       string `json:"dvrTime"`
 		Overwrite     bool   `json:"diskOverwrite"`
 	} `json:"device"`
+	DST struct {
+		Enable         bool `json:"enable"`
+		AdjustMinutes  int  `json:"adjustMinutes"`
+		BeginMonth     int  `json:"beginMonth"`
+		BeginWeekIndex int  `json:"beginWeekIndex"`
+		BeginWeekDay   int  `json:"beginWeekDay"`
+		BeginHour      int  `json:"beginHour"`
+		BeginMinute    int  `json:"beginMinute"`
+		BeginSecond    int  `json:"beginSecond"`
+		EndMonth       int  `json:"endMonth"`
+		EndWeekIndex   int  `json:"endWeekIndex"`
+		EndWeekDay     int  `json:"endWeekDay"`
+		EndHour        int  `json:"endHour"`
+		EndMinute      int  `json:"endMinute"`
+		EndSecond      int  `json:"endSecond"`
+	} `json:"dst"`
 	NTP struct {
 		Enable   bool   `json:"enable"`
 		Server   string `json:"server"`
@@ -92,12 +114,60 @@ type SettingsSnapshot struct {
 	} `json:"ntp"`
 	Network struct {
 		DHCPEnable bool   `json:"dhcpEnable"`
+		IP         string `json:"ip,omitempty"`
+		SubnetMask string `json:"subnetMask,omitempty"`
+		Gateway    string `json:"gateway,omitempty"`
+		DNS1       string `json:"dns1,omitempty"`
+		DNS2       string `json:"dns2,omitempty"`
 		HTTPPort   int    `json:"httpPort"`
 		CmdPort    int    `json:"cmdPort"`
 		DataPort   int    `json:"dataPort"`
 		MobilePort int    `json:"mobilePort"`
 	} `json:"network"`
 	Channels []ChannelSettings `json:"channels"`
+}
+
+// SettingsUpdate describes a partial settings update sent to the DVR.
+type SettingsUpdate struct {
+	Device *DeviceSettingsUpdate `json:"device,omitempty"`
+	DST    *DSTSettingsUpdate    `json:"dst,omitempty"`
+	NTP    *NTPSettingsUpdate    `json:"ntp,omitempty"`
+}
+
+// DeviceSettingsUpdate carries editable fields for seq=1001 (dev_cfg) and seq=1007 (disk_cfg).
+type DeviceSettingsUpdate struct {
+	DVRName       *string `json:"dvrName,omitempty"`
+	DVRID         *string `json:"dvrId,omitempty"`
+	VideoStandard *string `json:"videoStandard,omitempty"`
+	DVRTime       *string `json:"dvrTime,omitempty"`
+	DiskOverwrite *bool   `json:"diskOverwrite,omitempty"`
+}
+
+// DSTSettingsUpdate carries editable fields for seq=1003 (dst_cfg).
+type DSTSettingsUpdate struct {
+	Enable         *bool `json:"enable,omitempty"`
+	AdjustMinutes  *int  `json:"adjustMinutes,omitempty"`
+	BeginMonth     *int  `json:"beginMonth,omitempty"`
+	BeginWeekIndex *int  `json:"beginWeekIndex,omitempty"`
+	BeginWeekDay   *int  `json:"beginWeekDay,omitempty"`
+	BeginHour      *int  `json:"beginHour,omitempty"`
+	BeginMinute    *int  `json:"beginMinute,omitempty"`
+	BeginSecond    *int  `json:"beginSecond,omitempty"`
+	EndMonth       *int  `json:"endMonth,omitempty"`
+	EndWeekIndex   *int  `json:"endWeekIndex,omitempty"`
+	EndWeekDay     *int  `json:"endWeekDay,omitempty"`
+	EndHour        *int  `json:"endHour,omitempty"`
+	EndMinute      *int  `json:"endMinute,omitempty"`
+	EndSecond      *int  `json:"endSecond,omitempty"`
+}
+
+// NTPSettingsUpdate carries editable fields for seq=1005 (ntp_cfg).
+type NTPSettingsUpdate struct {
+	Enable   *bool   `json:"enable,omitempty"`
+	Server   *string `json:"server,omitempty"`
+	Interval *int    `json:"interval,omitempty"`
+	TzHour   *int    `json:"tzHour,omitempty"`
+	TzMinute *int    `json:"tzMinute,omitempty"`
 }
 
 // ChannelSettings describes per-channel basic + recording config.
@@ -146,12 +216,14 @@ type Client struct {
 	pending   map[cmdKey]chan *Frame
 
 	reqCounter atomic.Uint32
+	sessionID  atomic.Uint32
 
 	pbMu         sync.Mutex
 	activePbSlot *playbackSlot
 	pbCmdMu      sync.Mutex
 
 	findMu      sync.Mutex
+	settingsMu  sync.Mutex
 	datesMu     sync.Mutex
 	datesScanMu sync.Mutex
 	datesCache  map[int]cachedDates
@@ -389,6 +461,7 @@ func (c *Client) closeConnections() {
 	c.dataReader = nil
 	c.dataMu.Unlock()
 
+	c.sessionID.Store(0)
 	c.failAllPending()
 }
 
@@ -442,6 +515,9 @@ func (c *Client) login() (*Frame, error) {
 			return nil, fmt.Errorf("login recv: %w", err)
 		}
 		if f.Cmd == 0x56F5 {
+			if rep, err := ParseLoginReply(f.Payload); err == nil {
+				c.sessionID.Store(rep.LoginID)
+			}
 			return f, nil
 		}
 	}
@@ -602,7 +678,7 @@ func (c *Client) sendCmdAndWait(ctx context.Context, seq, extra uint32, xmlInner
 	c.pending[k] = ch
 	c.pendingMu.Unlock()
 
-	if err := c.writeCmd(BuildFrame(cmd, seq, 0, 0, extra, payload)); err != nil {
+	if err := c.writeCmd(BuildFrame(cmd, seq, 0, c.sessionID.Load(), extra, payload)); err != nil {
 		c.pendingMu.Lock()
 		delete(c.pending, k)
 		c.pendingMu.Unlock()
@@ -904,6 +980,10 @@ func (c *Client) GetSystemStatus(ctx context.Context) SystemStatus {
 
 // GetSettings reads non-secret DVR and per-channel settings with short TTL coalescing.
 func (c *Client) GetSettings(ctx context.Context) (*SettingsSnapshot, error) {
+	if err := c.WaitReady(ctx, 2*time.Second); err != nil {
+		return nil, err
+	}
+
 	c.metaMu.Lock()
 	if c.cachedSettings != nil && time.Since(c.cachedSettingsAt) < 15*time.Second {
 		cp := *c.cachedSettings
@@ -914,8 +994,12 @@ func (c *Client) GetSettings(ctx context.Context) (*SettingsSnapshot, error) {
 	c.metaMu.Unlock()
 
 	snap := &SettingsSnapshot{}
-	if f, err := c.sendCmdAndWait(ctx, 1000, 0, "", 0); err == nil && len(f.Payload) > 0 {
-		if d, perr := ParseDevCfg(f.Payload); perr == nil {
+	fDev, err := c.sendCmdAndWait(ctx, 1000, 0, "", 0)
+	if err != nil {
+		return nil, fmt.Errorf("read dev_cfg: %w", err)
+	}
+	if len(fDev.Payload) > 0 {
+		if d, perr := ParseDevCfg(fDev.Payload); perr == nil {
 			snap.Device.DVRName = d.DVRName
 			snap.Device.DVRID = d.DVRID
 			snap.Device.VideoStandard = d.VideoStandard
@@ -923,7 +1007,32 @@ func (c *Client) GetSettings(ctx context.Context) (*SettingsSnapshot, error) {
 		}
 	}
 	if f, err := c.sendCmdAndWait(ctx, 1006, 0, "", 0); err == nil && len(f.Payload) > 0 {
-		snap.Device.Overwrite = bytes.Contains(f.Payload, []byte(`overwrite="1"`))
+		if disk, perr := ParseDiskCfg(f.Payload); perr == nil {
+			snap.Device.Overwrite = disk.Overwrite == 1
+		} else {
+			snap.Device.Overwrite = bytes.Contains(f.Payload, []byte(`overwrite="1"`))
+		}
+	}
+	if f, err := c.sendCmdAndWait(ctx, 1002, 0, "", 0); err == nil && len(f.Payload) > 0 {
+		if dst, perr := ParseDSTCfg(f.Payload); perr == nil {
+			snap.DST.Enable = dst.Enable == 1
+			snap.DST.AdjustMinutes = dst.AdjustTimeLenS / 60
+			if snap.DST.AdjustMinutes <= 0 {
+				snap.DST.AdjustMinutes = 60
+			}
+			snap.DST.BeginMonth = dst.BeginMonth + 1
+			snap.DST.BeginWeekIndex = dst.BeginWeekIndex
+			snap.DST.BeginWeekDay = dst.BeginWeekDay
+			snap.DST.BeginHour = dst.BeginHour
+			snap.DST.BeginMinute = dst.BeginMinute
+			snap.DST.BeginSecond = dst.BeginSecond
+			snap.DST.EndMonth = dst.EndMonth + 1
+			snap.DST.EndWeekIndex = dst.EndWeekIndex
+			snap.DST.EndWeekDay = dst.EndWeekDay
+			snap.DST.EndHour = dst.EndHour
+			snap.DST.EndMinute = dst.EndMinute
+			snap.DST.EndSecond = dst.EndSecond
+		}
 	}
 	if f, err := c.sendCmdAndWait(ctx, 1004, 0, "", 0); err == nil && len(f.Payload) > 0 {
 		if n, perr := ParseNTPCfg(f.Payload); perr == nil {
@@ -937,6 +1046,11 @@ func (c *Client) GetSettings(ctx context.Context) (*SettingsSnapshot, error) {
 	if f, err := c.sendCmdAndWait(ctx, 1020, 0, "", 0); err == nil && len(f.Payload) > 0 {
 		if netCfg, perr := ParseNetBasicCfg(f.Payload); perr == nil {
 			snap.Network.DHCPEnable = netCfg.DHCPEnable == 1
+			snap.Network.IP = formatPackedIPv4(netCfg.IP)
+			snap.Network.SubnetMask = formatPackedIPv4(netCfg.Submask)
+			snap.Network.Gateway = formatPackedIPv4(netCfg.Gateway)
+			snap.Network.DNS1 = formatPackedIPv4(netCfg.DNS1)
+			snap.Network.DNS2 = formatPackedIPv4(netCfg.DNS2)
 			snap.Network.HTTPPort = netCfg.HTTPPort
 			snap.Network.CmdPort = netCfg.CmdPort
 			snap.Network.DataPort = netCfg.DataPort
@@ -982,10 +1096,305 @@ func (c *Client) GetSettings(ctx context.Context) (*SettingsSnapshot, error) {
 	return snap, nil
 }
 
+func (c *Client) invalidateMetaCache(clearDates bool) {
+	c.metaMu.Lock()
+	c.cachedStatus = nil
+	c.cachedStatusAt = time.Time{}
+	c.cachedSettings = nil
+	c.cachedSettingsAt = time.Time{}
+	c.metaMu.Unlock()
+	if clearDates {
+		c.datesMu.Lock()
+		c.datesCache = make(map[int]cachedDates)
+		c.datesMu.Unlock()
+	}
+}
+
+func parseDVRTimeInput(raw string) (time.Time, error) {
+	s := strings.TrimSpace(raw)
+	layouts := []string{
+		"2006-01-02 15:04:05",
+		"2006-01-02T15:04:05",
+		"2006-01-02 15:04",
+		"2006-01-02T15:04",
+	}
+	for _, layout := range layouts {
+		if t, err := time.Parse(layout, s); err == nil {
+			if t.Year() < 2000 || t.Year() > 2099 {
+				return time.Time{}, fmt.Errorf("%w: year must be between 2000 and 2099", ErrInvalidSettings)
+			}
+			return t, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("%w: invalid dvrTime (expected YYYY-MM-DD HH:MM:SS)", ErrInvalidSettings)
+}
+
+func validateSettingsUpdate(upd SettingsUpdate) (*time.Time, error) {
+	if upd.Device == nil && upd.DST == nil && upd.NTP == nil {
+		return nil, fmt.Errorf("%w: no settings fields provided", ErrInvalidSettings)
+	}
+	var parsedTime *time.Time
+	if upd.Device != nil {
+		if upd.Device.DVRName != nil {
+			name := strings.TrimSpace(*upd.Device.DVRName)
+			if name == "" || len(name) > 32 || strings.ContainsAny(name, "<>&\"\r\n\x00") {
+				return nil, fmt.Errorf("%w: invalid dvrName", ErrInvalidSettings)
+			}
+		}
+		if upd.Device.DVRID != nil {
+			idStr := strings.TrimSpace(*upd.Device.DVRID)
+			idNum, err := strconv.Atoi(idStr)
+			if err != nil || idNum < 0 || idNum > 999999 {
+				return nil, fmt.Errorf("%w: invalid dvrId", ErrInvalidSettings)
+			}
+		}
+		if upd.Device.VideoStandard != nil {
+			std := strings.TrimSpace(*upd.Device.VideoStandard)
+			if std != "1" && std != "2" {
+				return nil, fmt.Errorf("%w: videoStandard must be 1 (NTSC) or 2 (PAL)", ErrInvalidSettings)
+			}
+		}
+		if upd.Device.DVRTime != nil {
+			t, err := parseDVRTimeInput(*upd.Device.DVRTime)
+			if err != nil {
+				return nil, err
+			}
+			parsedTime = &t
+		}
+	}
+	if upd.NTP != nil {
+		if upd.NTP.Server != nil {
+			srv := strings.TrimSpace(*upd.NTP.Server)
+			if srv == "" || !ntpHostRe.MatchString(srv) {
+				return nil, fmt.Errorf("%w: invalid NTP server hostname", ErrInvalidSettings)
+			}
+		}
+		if upd.NTP.Interval != nil {
+			if *upd.NTP.Interval < 60 || *upd.NTP.Interval > 604800 {
+				return nil, fmt.Errorf("%w: NTP interval must be between 60 and 604800 seconds", ErrInvalidSettings)
+			}
+		}
+		if upd.NTP.TzHour != nil {
+			if *upd.NTP.TzHour < -12 || *upd.NTP.TzHour > 14 {
+				return nil, fmt.Errorf("%w: tzHour must be between -12 and 14", ErrInvalidSettings)
+			}
+		}
+		if upd.NTP.TzMinute != nil {
+			if *upd.NTP.TzMinute < 0 || *upd.NTP.TzMinute > 59 {
+				return nil, fmt.Errorf("%w: tzMinute must be between 0 and 59", ErrInvalidSettings)
+			}
+		}
+	}
+	if upd.DST != nil {
+		if upd.DST.AdjustMinutes != nil && (*upd.DST.AdjustMinutes < 1 || *upd.DST.AdjustMinutes > 180) {
+			return nil, fmt.Errorf("%w: dst adjustMinutes must be between 1 and 180", ErrInvalidSettings)
+		}
+		checkInt := func(p *int, minV, maxV int, name string) error {
+			if p != nil && (*p < minV || *p > maxV) {
+				return fmt.Errorf("%w: invalid %s (%d..%d)", ErrInvalidSettings, name, minV, maxV)
+			}
+			return nil
+		}
+		for _, chk := range []error{
+			checkInt(upd.DST.BeginMonth, 1, 12, "dst beginMonth"),
+			checkInt(upd.DST.BeginWeekIndex, 1, 5, "dst beginWeekIndex"),
+			checkInt(upd.DST.BeginWeekDay, 0, 6, "dst beginWeekDay"),
+			checkInt(upd.DST.BeginHour, 0, 23, "dst beginHour"),
+			checkInt(upd.DST.BeginMinute, 0, 59, "dst beginMinute"),
+			checkInt(upd.DST.BeginSecond, 0, 59, "dst beginSecond"),
+			checkInt(upd.DST.EndMonth, 1, 12, "dst endMonth"),
+			checkInt(upd.DST.EndWeekIndex, 1, 5, "dst endWeekIndex"),
+			checkInt(upd.DST.EndWeekDay, 0, 6, "dst endWeekDay"),
+			checkInt(upd.DST.EndHour, 0, 23, "dst endHour"),
+			checkInt(upd.DST.EndMinute, 0, 59, "dst endMinute"),
+			checkInt(upd.DST.EndSecond, 0, 59, "dst endSecond"),
+		} {
+			if chk != nil {
+				return nil, chk
+			}
+		}
+	}
+	return parsedTime, nil
+}
+
+// UpdateSettings validates and applies device, clock, DST, NTP, and disk settings via DVRIP.
+func (c *Client) UpdateSettings(ctx context.Context, upd SettingsUpdate) (*SettingsSnapshot, error) {
+	parsedTime, err := validateSettingsUpdate(upd)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.WaitReady(ctx, 4*time.Second); err != nil {
+		return nil, err
+	}
+
+	c.settingsMu.Lock()
+	defer c.settingsMu.Unlock()
+
+	if upd.Device != nil {
+		needDevCfg := upd.Device.DVRName != nil ||
+			upd.Device.DVRID != nil ||
+			upd.Device.VideoStandard != nil ||
+			parsedTime != nil
+		if needDevCfg {
+			f, err := c.sendCmdAndWait(ctx, 1000, 0, "", 0)
+			if err != nil {
+				return nil, fmt.Errorf("read current dev_cfg: %w", err)
+			}
+			cur, err := ParseDevCfg(f.Payload)
+			if err != nil {
+				return nil, fmt.Errorf("parse current dev_cfg: %w", err)
+			}
+			if upd.Device.DVRName != nil {
+				cur.DVRName = strings.TrimSpace(*upd.Device.DVRName)
+			}
+			if upd.Device.DVRID != nil {
+				cur.DVRID = strings.TrimSpace(*upd.Device.DVRID)
+			}
+			if upd.Device.VideoStandard != nil {
+				cur.VideoStandard = strings.TrimSpace(*upd.Device.VideoStandard)
+			}
+			if parsedTime != nil {
+				cur.Year = parsedTime.Year()
+				cur.Month = int(parsedTime.Month()) - 1
+				cur.Day = parsedTime.Day()
+				cur.Hour = parsedTime.Hour()
+				cur.Minute = parsedTime.Minute()
+				cur.Second = parsedTime.Second()
+			}
+			rep, err := c.sendCmdAndWait(ctx, 1001, 0, FormatDevCfgXML(*cur), 0)
+			if err != nil {
+				return nil, fmt.Errorf("write dev_cfg: %w", err)
+			}
+			if serr := checkCmdStatus(rep, "set_dev_cfg"); serr != nil {
+				return nil, serr
+			}
+		}
+
+		if upd.Device.DiskOverwrite != nil {
+			ow := 0
+			if *upd.Device.DiskOverwrite {
+				ow = 1
+			}
+			rep, err := c.sendCmdAndWait(ctx, 1007, 0, FormatDiskCfgXML(ow), 0)
+			if err != nil {
+				return nil, fmt.Errorf("write disk_cfg: %w", err)
+			}
+			if serr := checkCmdStatus(rep, "set_disk_cfg"); serr != nil {
+				return nil, serr
+			}
+		}
+	}
+
+	if upd.DST != nil {
+		f, err := c.sendCmdAndWait(ctx, 1002, 0, "", 0)
+		if err != nil {
+			return nil, fmt.Errorf("read current dst_cfg: %w", err)
+		}
+		cur, err := ParseDSTCfg(f.Payload)
+		if err != nil {
+			return nil, fmt.Errorf("parse current dst_cfg: %w", err)
+		}
+		if upd.DST.Enable != nil {
+			if *upd.DST.Enable {
+				cur.Enable = 1
+			} else {
+				cur.Enable = 0
+			}
+		}
+		if upd.DST.AdjustMinutes != nil {
+			cur.AdjustTimeLenS = *upd.DST.AdjustMinutes * 60
+		}
+		if upd.DST.BeginMonth != nil {
+			cur.BeginMonth = *upd.DST.BeginMonth - 1
+		}
+		if upd.DST.BeginWeekIndex != nil {
+			cur.BeginWeekIndex = *upd.DST.BeginWeekIndex
+		}
+		if upd.DST.BeginWeekDay != nil {
+			cur.BeginWeekDay = *upd.DST.BeginWeekDay
+		}
+		if upd.DST.BeginHour != nil {
+			cur.BeginHour = *upd.DST.BeginHour
+		}
+		if upd.DST.BeginMinute != nil {
+			cur.BeginMinute = *upd.DST.BeginMinute
+		}
+		if upd.DST.BeginSecond != nil {
+			cur.BeginSecond = *upd.DST.BeginSecond
+		}
+		if upd.DST.EndMonth != nil {
+			cur.EndMonth = *upd.DST.EndMonth - 1
+		}
+		if upd.DST.EndWeekIndex != nil {
+			cur.EndWeekIndex = *upd.DST.EndWeekIndex
+		}
+		if upd.DST.EndWeekDay != nil {
+			cur.EndWeekDay = *upd.DST.EndWeekDay
+		}
+		if upd.DST.EndHour != nil {
+			cur.EndHour = *upd.DST.EndHour
+		}
+		if upd.DST.EndMinute != nil {
+			cur.EndMinute = *upd.DST.EndMinute
+		}
+		if upd.DST.EndSecond != nil {
+			cur.EndSecond = *upd.DST.EndSecond
+		}
+		rep, err := c.sendCmdAndWait(ctx, 1003, 0, FormatDSTCfgXML(*cur), 0)
+		if err != nil {
+			return nil, fmt.Errorf("write dst_cfg: %w", err)
+		}
+		if serr := checkCmdStatus(rep, "set_dst_cfg"); serr != nil {
+			return nil, serr
+		}
+	}
+
+	if upd.NTP != nil {
+		f, err := c.sendCmdAndWait(ctx, 1004, 0, "", 0)
+		if err != nil {
+			return nil, fmt.Errorf("read current ntp_cfg: %w", err)
+		}
+		cur, err := ParseNTPCfg(f.Payload)
+		if err != nil {
+			return nil, fmt.Errorf("parse current ntp_cfg: %w", err)
+		}
+		if upd.NTP.Enable != nil {
+			if *upd.NTP.Enable {
+				cur.Enable = 1
+			} else {
+				cur.Enable = 0
+			}
+		}
+		if upd.NTP.Server != nil {
+			cur.Server = strings.TrimSpace(*upd.NTP.Server)
+		}
+		if upd.NTP.Interval != nil {
+			cur.Interval = *upd.NTP.Interval
+		}
+		if upd.NTP.TzHour != nil {
+			cur.TzHour = *upd.NTP.TzHour
+		}
+		if upd.NTP.TzMinute != nil {
+			cur.TzMinute = *upd.NTP.TzMinute
+		}
+		rep, err := c.sendCmdAndWait(ctx, 1005, 0, FormatNTPCfgXML(*cur), 0)
+		if err != nil {
+			return nil, fmt.Errorf("write ntp_cfg: %w", err)
+		}
+		if serr := checkCmdStatus(rep, "set_ntp_cfg"); serr != nil {
+			return nil, serr
+		}
+	}
+
+	clearDates := parsedTime != nil || upd.DST != nil || upd.NTP != nil
+	c.invalidateMetaCache(clearDates)
+	return c.GetSettings(ctx)
+}
+
 func checkCmdStatus(f *Frame, op string) error {
 	if f != nil && f.Rsv != 0 {
 		if f.Rsv == 1000 {
-			return fmt.Errorf("%s rejected by DVR (code=1000: check DVR_USER playback/search permissions)", op)
+			return fmt.Errorf("%s rejected by DVR (code=1000: check DVR_USER permissions)", op)
 		}
 		return fmt.Errorf("%s rejected by DVR (code=%d)", op, f.Rsv)
 	}
@@ -1477,14 +1886,22 @@ func (c *Client) StreamPlayback(ctx context.Context, protoCh int, startTS, stopT
 
 type xmlEnvelope struct {
 	Header struct {
+		LoginReply    *xmlLoginReply    `xml:"login_reply"`
 		DevInfo       *xmlDevInfo       `xml:"dev_info"`
 		DevCfg        *xmlDevCfg        `xml:"dev_cfg"`
+		DiskCfg       *xmlDiskCfg       `xml:"disk_cfg"`
+		DSTCfg        *xmlDSTCfg        `xml:"dst_cfg"`
 		NTPCfg        *xmlNTPCfg        `xml:"ntp_cfg"`
 		NetBasicCfg   *xmlNetBasicCfg   `xml:"net_basic_cfg"`
 		ChBasicCfg    *xmlChBasicCfg    `xml:"ch_basic_cfg"`
 		RecQltyCfg    *xmlRecQltyCfg    `xml:"rec_qlty_cfg"`
 		FileRecordset *xmlFileRecordset `xml:"file_recordset"`
 	} `xml:"Header"`
+}
+
+type xmlLoginReply struct {
+	DataPort int    `xml:"data_port,attr"`
+	LoginID  uint32 `xml:"login_id,attr"`
 }
 
 type xmlDevInfo struct {
@@ -1513,6 +1930,8 @@ type xmlDevCfg struct {
 	DVRName       string `xml:"dvr_name,attr"`
 	DVRID         string `xml:"dvr_id,attr"`
 	VideoStandard string `xml:"video_standard,attr"`
+	Lat           string `xml:"lat,attr"`
+	Lng           string `xml:"lng,attr"`
 	Year          int    `xml:"year,attr"`
 	Month         int    `xml:"month,attr"`
 	Day           int    `xml:"day,attr"`
@@ -1526,6 +1945,27 @@ func (d xmlDevCfg) FormattedTime() string {
 	return fmt.Sprintf("%04d-%02d-%02d %02d:%02d:%02d", d.Year, d.Month+1, d.Day, d.Hour, d.Minute, d.Second)
 }
 
+type xmlDiskCfg struct {
+	Overwrite int `xml:"overwrite,attr"`
+}
+
+type xmlDSTCfg struct {
+	Enable         int `xml:"dst_enable,attr"`
+	AdjustTimeLenS int `xml:"adjust_time_len_s,attr"`
+	BeginMonth     int `xml:"begin_month,attr"`
+	BeginWeekIndex int `xml:"begin_week_index,attr"`
+	BeginWeekDay   int `xml:"begin_week_day,attr"`
+	BeginHour      int `xml:"begin_hour,attr"`
+	BeginMinute    int `xml:"begin_minute,attr"`
+	BeginSecond    int `xml:"begin_second,attr"`
+	EndMonth       int `xml:"end_month,attr"`
+	EndWeekIndex   int `xml:"end_week_index,attr"`
+	EndWeekDay     int `xml:"end_week_day,attr"`
+	EndHour        int `xml:"end_hour,attr"`
+	EndMinute      int `xml:"end_minute,attr"`
+	EndSecond      int `xml:"end_second,attr"`
+}
+
 type xmlNTPCfg struct {
 	Server   string `xml:"ntp_srv,attr"`
 	Enable   int    `xml:"ntp_enable,attr"`
@@ -1535,11 +1975,16 @@ type xmlNTPCfg struct {
 }
 
 type xmlNetBasicCfg struct {
-	DHCPEnable int `xml:"dhcp_enable,attr"`
-	HTTPPort   int `xml:"http_port,attr"`
-	CmdPort    int `xml:"cmd_port,attr"`
-	DataPort   int `xml:"data_port,attr"`
-	MobilePort int `xml:"mobile_port,attr"`
+	DHCPEnable int   `xml:"dhcp_enable,attr"`
+	IP         int64 `xml:"ip,attr"`
+	Submask    int64 `xml:"submask,attr"`
+	Gateway    int64 `xml:"gateway,attr"`
+	DNS1       int64 `xml:"dns1,attr"`
+	DNS2       int64 `xml:"dns2,attr"`
+	HTTPPort   int   `xml:"http_port,attr"`
+	CmdPort    int   `xml:"cmd_port,attr"`
+	DataPort   int   `xml:"data_port,attr"`
+	MobilePort int   `xml:"mobile_port,attr"`
 }
 
 type xmlChBasicCfg struct {
@@ -1614,6 +2059,38 @@ func ParseDevInfo(raw []byte) (*devInfoParsed, error) {
 	}, nil
 }
 
+var xmlAttrEscaper = strings.NewReplacer(
+	"&", "&amp;",
+	`"`, "&quot;",
+	"<", "&lt;",
+	">", "&gt;",
+	"'", "&apos;",
+)
+
+func escapeXMLAttr(s string) string {
+	return xmlAttrEscaper.Replace(s)
+}
+
+func formatPackedIPv4(v int64) string {
+	if v == 0 {
+		return ""
+	}
+	u := uint32(v)
+	return net.IPv4(byte(u), byte(u>>8), byte(u>>16), byte(u>>24)).String()
+}
+
+// ParseLoginReply decodes <login_reply> XML.
+func ParseLoginReply(raw []byte) (*xmlLoginReply, error) {
+	var env xmlEnvelope
+	if err := xml.Unmarshal(cleanXML(raw), &env); err != nil {
+		return nil, err
+	}
+	if env.Header.LoginReply == nil {
+		return nil, errors.New("missing login_reply")
+	}
+	return env.Header.LoginReply, nil
+}
+
 // ParseDevCfg decodes <dev_cfg> XML.
 func ParseDevCfg(raw []byte) (*xmlDevCfg, error) {
 	var env xmlEnvelope
@@ -1626,6 +2103,30 @@ func ParseDevCfg(raw []byte) (*xmlDevCfg, error) {
 	return env.Header.DevCfg, nil
 }
 
+// ParseDiskCfg decodes <disk_cfg> XML.
+func ParseDiskCfg(raw []byte) (*xmlDiskCfg, error) {
+	var env xmlEnvelope
+	if err := xml.Unmarshal(cleanXML(raw), &env); err != nil {
+		return nil, err
+	}
+	if env.Header.DiskCfg == nil {
+		return nil, errors.New("missing disk_cfg")
+	}
+	return env.Header.DiskCfg, nil
+}
+
+// ParseDSTCfg decodes <dst_cfg> XML.
+func ParseDSTCfg(raw []byte) (*xmlDSTCfg, error) {
+	var env xmlEnvelope
+	if err := xml.Unmarshal(cleanXML(raw), &env); err != nil {
+		return nil, err
+	}
+	if env.Header.DSTCfg == nil {
+		return nil, errors.New("missing dst_cfg")
+	}
+	return env.Header.DSTCfg, nil
+}
+
 // ParseNTPCfg decodes <ntp_cfg> XML.
 func ParseNTPCfg(raw []byte) (*xmlNTPCfg, error) {
 	var env xmlEnvelope
@@ -1636,6 +2137,70 @@ func ParseNTPCfg(raw []byte) (*xmlNTPCfg, error) {
 		return nil, errors.New("missing ntp_cfg")
 	}
 	return env.Header.NTPCfg, nil
+}
+
+// FormatDevCfgXML builds the <dev_cfg ... /> inner XML payload for seq=1001.
+func FormatDevCfgXML(d xmlDevCfg) string {
+	lat := strings.TrimSpace(d.Lat)
+	if lat == "" {
+		lat = "0.000000"
+	}
+	lng := strings.TrimSpace(d.Lng)
+	if lng == "" {
+		lng = "0.000000"
+	}
+	return fmt.Sprintf(
+		`<dev_cfg dvr_name="%s" dvr_id="%s" video_standard="%s" lat="%s" lng="%s" year="%d" month="%d" day="%d" hour="%d" minute="%d" second="%d" />`,
+		escapeXMLAttr(d.DVRName),
+		escapeXMLAttr(d.DVRID),
+		escapeXMLAttr(d.VideoStandard),
+		escapeXMLAttr(lat),
+		escapeXMLAttr(lng),
+		d.Year,
+		d.Month,
+		d.Day,
+		d.Hour,
+		d.Minute,
+		d.Second,
+	)
+}
+
+// FormatDiskCfgXML builds the <disk_cfg ... /> inner XML payload for seq=1007.
+func FormatDiskCfgXML(overwrite int) string {
+	return fmt.Sprintf(`<disk_cfg overwrite="%d" />`, overwrite)
+}
+
+// FormatDSTCfgXML builds the <dst_cfg ... /> inner XML payload for seq=1003.
+func FormatDSTCfgXML(d xmlDSTCfg) string {
+	return fmt.Sprintf(
+		`<dst_cfg dst_enable="%d" adjust_time_len_s="%d" begin_month="%d" begin_week_index="%d" begin_week_day="%d" begin_hour="%d" begin_minute="%d" begin_second="%d" end_month="%d" end_week_index="%d" end_week_day="%d" end_hour="%d" end_minute="%d" end_second="%d" />`,
+		d.Enable,
+		d.AdjustTimeLenS,
+		d.BeginMonth,
+		d.BeginWeekIndex,
+		d.BeginWeekDay,
+		d.BeginHour,
+		d.BeginMinute,
+		d.BeginSecond,
+		d.EndMonth,
+		d.EndWeekIndex,
+		d.EndWeekDay,
+		d.EndHour,
+		d.EndMinute,
+		d.EndSecond,
+	)
+}
+
+// FormatNTPCfgXML builds the <ntp_cfg ... /> inner XML payload for seq=1005.
+func FormatNTPCfgXML(n xmlNTPCfg) string {
+	return fmt.Sprintf(
+		`<ntp_cfg ntp_srv="%s" ntp_enable="%d" interval="%d" tz_hour="%d" tz_minute="%d" />`,
+		escapeXMLAttr(n.Server),
+		n.Enable,
+		n.Interval,
+		n.TzHour,
+		n.TzMinute,
+	)
 }
 
 // ParseNetBasicCfg decodes <net_basic_cfg> XML.
